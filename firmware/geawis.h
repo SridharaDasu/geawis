@@ -1,9 +1,26 @@
 #ifndef GEAWIS_H
 #define GEAWIS_H
 
-#include "data.h"
+#include "DataFormats/L1TParticleFlow/interface/datatypes.h"
+using namespace l1ct;
 
-void geawis_stats(Particle_T in_particles[NPARTICLES], Stats &stats, GEACtrlToken token_d, GEACtrlToken& token_q);
-void geawis_taus(Particle_T in_particles[NPARTICLES], Tau_T taus[NTAUS], GEACtrlToken token_d, GEACtrlToken& token_q);
+#include "ap_int.h"
+#include "ap_fixed.h"
+typedef ap_ufixed<34, 32, AP_TRN, AP_SAT> pt4_t;
+
+#include <hls_math.h>
+
+#include "algo_top.h"
+#include "topx.h"
+
+#define NPARTICLES (N_ACTIVE_INPUT_LINKS * N_OUT_CANDIDATES)
+
+class Particle_T {
+public:
+  pt_t hwPt;
+  glbeta_t hwEta;
+  glbphi_t hwPhi;
+  ParticleID pid;
+};
 
 #endif

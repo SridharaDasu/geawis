@@ -22,11 +22,11 @@ topx_*
 algo_top_*
 data/generateData
 data/tb_tau_ancestry
-tb_geawis
 tb_topx
-tb_algo_top
+tb_geawis_stats
 tb_geawis_taus
 tb_geawis_taus_external
+tb_algo_top
 build
 submodules
 images
