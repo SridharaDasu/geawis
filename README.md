@@ -80,40 +80,34 @@ There are some unit tests setup for checking code, which you can skip. It is bes
 ```
 source ./setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o ut_algo_top_stats ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./ut_algo_top_stats 10000 data/minbias.csv
+  -o ut_algo_top_stats.exe ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_algo_top_stats.exe 10000 data/minbias.csv
 ```
 
 You can also avoid algo_top interface, i.e., avoid the handling of time multiplexing, and test your algorithm directly, for example:
 ```
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o ut_geawis_stats ut_geawis_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./ut_geawis_stats 10000 data/minbias.csv
+  -o ut_geawis_stats.exe ut_geawis_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_geawis_stats.exe 10000 data/minbias.csv
 ```
 
-To check event timing, link rotation, and fixed-point statistics deterministically, use:
-```
-c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o ut_algo_top_stats ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./ut_algo_top_stats
-```
 Similarly, to check the tau output :
 ```
 c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o ut_algo_top_tau ut_algo_top_tau.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
-./ut_algo_top_tau
+  -o ut_algo_top_tau.exe ut_algo_top_tau.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./ut_algo_top_tau.exe
 ```
 
 ### 5. Generate test vectors
 
-You can also build the testbench itself using UNIX system compiler. This allows faster runs compared to using vitis_run. You can also use this build to generate your test vectors. 
+You can also build the testbench itself using UNIX system compiler to prepare test vectors. Note that this executable also allows faster runs compared to using vitis_run. Therefore, you can use this executable to debug faster than always runing through vitis_run, although vitis_run using tcl scripts are necessary steps to validate CSIM, generate RTL and check with COSIM.
 
 To generate STATS algorithm test vector files:
 ```
 source ./setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o tb_algo_top tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./tb_algo_top 100 data/minbias.csv hwtest/minbias
+  -o tvgen_stats.exe tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./tvgen_stats.exe 100 data/minbias.csv hwtest/minbias
 ```
 
 To generate TAU algorithm test vector files:
@@ -121,10 +115,9 @@ To generate TAU algorithm test vector files:
 ```
 source ./setup.sh
 c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o tb_algo_top ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
-./tb_algo_top 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
+  -o tvgen_tau.exe ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./tvgen_tau.exe 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
 ```
-
 
 ### 6. Generate "RTL"
 
