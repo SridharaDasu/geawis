@@ -47,7 +47,7 @@ git clone git@github.com:SridharaDasu/geawis.git
 cd geawis
 ```
 
-### 2. Run csim to verify that the testbench "simulation" agrees with the code used to make the "RTL".
+### 2. Run csim to verify that the testbench "simulation" works.
 
 In this step we run C simulation using Vitis 2025.2. Compiling requires access to datatypes.h, which is in CMSSW area. If you are working on a machine with /cvmfs it should work fine. Load the local CMS and Vitis environment, then invoke `vitis-run`. `GEAWIS_NEVENTS` sets the number of events; `GEAWIS_INPUT` optionally selects a CSV input file. Leave `GEAWIS_INPUT` unset to use random input.
 ```
@@ -56,13 +56,7 @@ ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
 ```
 
-The same environment variables configure C/RTL co-simulation:
-```
-ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
-```
-`run_csim_topx.tcl` and `run_csynth.tcl` do not read event or input data, so these variables do not affect them.
-
-### 3. Development
+### 3. Development of algorithms
 
 The repository is setup to handle multiple algorithms. Each algorithm must be used separately in the current setup. Which algorithm is used is controlled by the environment variable ALGORITHM.
 
@@ -130,10 +124,11 @@ ALGORITHM=STATS vitis-run --mode hls --tcl run_csynth.tcl
 
 ### 7. Check with COSIM
 
-The RTL generated should be checked with Xilix simulation tool before trying out on hardware. Here is an example:
+The RTL generated should be checked with Xilix simulation tool before trying out on hardware.
+The same environment variables used to configure CSIM also work for RTL co-simulation.
+Here is an example:
 ```
-source ./setup.sh
-ALGORITHM=STATS vitis-run --mode hls --tcl run_cosim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
 ```
 
 ### 8. Generate "bit file"
