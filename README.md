@@ -38,7 +38,7 @@ The goal is to implement a Global Event Analysis (GEA) system that digests these
 This block directly receives 144 PUPPI candidates and control token, and produces a Stats object, which contains average, variance, etc. This is just a test block which needs to be replaced with a useful algorithm.
 
 ## Simulation
-The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis.
+The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis. There is also an option to use fast physics simulation data - see data subdirectory for instructions to generate those CSV files.
 
 ### 1. Setup `geawis`
 The first step is to set up geawis.
@@ -52,67 +52,90 @@ cd geawis
 In this step we run C simulation using Vitis 2025.2. Compiling requires access to datatypes.h, which is in CMSSW area. If you are working on a machine with /cvmfs it should work fine. Load the local CMS and Vitis environment, then invoke `vitis-run`. `GEAWIS_NEVENTS` sets the number of events; `GEAWIS_INPUT` optionally selects a CSV input file. Leave `GEAWIS_INPUT` unset to use random input.
 ```
 source ./setup.sh
-GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
-```
-To directly test the fixed-point statistics against the software reference, run:
-```
-GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim_geawis.tcl
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim_geawis.tcl
-```
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
+
 The same environment variables configure C/RTL co-simulation:
 ```
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
 ```
 `run_csim_topx.tcl` and `run_csynth.tcl` do not read event or input data, so these variables do not affect them.
 
-To run the tau finder over generated CSV events, compile and pass one or more files (the shell expands `data/*.csv`):
+### 3. Development
+
+The repository is setup to handle multiple algorithms. Each algorithm must be used separately in the current setup. Which algorithm is used is controlled by the environment variable ALGORITHM.
+
+The available algorithms are presently: STATS and TAU
+
+STATS algorithm is fully tested, all the way to the hardware testing. However, TAU algorithm is in development.
+
+For developing your own algorithm create code in files: firmware/<your-algo-name>.h and firmware/<your-algo-name>.cpp
+
+Edit geawis.h, tb_algo_top.cpp, run_csim.tcl, run_cosim.tcl, run_csynth.tcl and clone TAU sections with your algorithm name. All commands should then work with ALGORITHM=<your-algo-name> in below.
+
+### 4. Unit tests
+
+There are some unit tests setup for checking code, which you can skip. It is best to prepare them as standalone binaries and run. Here is the command for that:
+
 ```
 source ./setup.sh
-c++ -I"$XILINX_HLS/include" -I"$CMSSW_BASE/src" -I./ tb_geawis_taus_external.cpp firmware/geawis.cpp -o tb_geawis_taus_external
-./tb_geawis_taus_external data/minbias.csv
-./tb_geawis_taus_external data/*.csv
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_algo_top_stats.exe ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_algo_top_stats.exe 10000 data/minbias.csv
 ```
-The testbench reports each found tau, including its mother particle ID, and summarizes the number of events and taus per input file. It skips stale `*-128.csv` files; events with fewer than `NPARTICLES` rows are zero-padded.
 
-The tau finder tests signal-cone radii 0.20, 0.15, and 0.10 around each
-charged seed and keeps the widest valid one- or three-prong hypothesis with
-unit charge. This collects wider decays while recovering compact cores when
-extra tracks invalidate a larger cone. Overlapping hypotheses compete by
-reconstructed pT so a signal constituent cannot appear in two output taus.
-Particles outside the selected core contribute to the R=0.4 isolation cone;
-the finder applies no isolation cut. The function interface is unchanged.
+You can also avoid algo_top interface, i.e., avoid the handling of time multiplexing, and test your algorithm directly, for example:
+```
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_geawis_stats.exe ut_geawis_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_geawis_stats.exe 10000 data/minbias.csv
+```
 
-Use `data/hllhc-z-tau.csv` to check seed/clustering recovery before isolation.
-Regenerate older CSVs with the corrected data generator first: their `motherid`
-field mixes tau PDG IDs with unrelated parent indices, including index 15.
-The ancestry audit and generation details are in [data/README.md](data/README.md).
-For samples with `motherid = +/-15` ancestry tags, the external testbench also
-reports how many event/ancestor pairs have a tagged output. It reports both
-recovery without a pT cut and recovery above reconstructed pT=10 among tags
-with a charged input and summed visible input pT above 10. Repeated outputs
-with the same ancestor count only once. These are seed-ancestry diagnostics,
-not a generated-tau efficiency: the 144-particle input can omit descendants,
-and the CSV does not contain the generated tau four-vectors. Ancestry labels
-are used only by the testbench, never to select or rank firmware candidates.
+Similarly, to check the tau output :
+```
+c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_algo_top_tau.exe ut_algo_top_tau.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./ut_algo_top_tau.exe
+```
 
-To make the tau histograms and eta-phi plots from its captured output, use the Python script with gnuplot:
+### 5. Generate test vectors
+
+You can also build the testbench itself using UNIX system compiler to prepare test vectors. Note that this executable also allows faster runs compared to using vitis_run. Therefore, you can use this executable to debug faster than always runing through vitis_run, although vitis_run using tcl scripts are necessary steps to validate CSIM, generate RTL and check with COSIM.
+
+To generate STATS algorithm test vector files:
 ```
 source ./setup.sh
-./tb_geawis_taus_external data/*.csv > tau_run.log
-python3 tau_plots/plot_tau_output.py tau_run.log
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o tvgen_stats.exe tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./tvgen_stats.exe 100 data/minbias.csv hwtest/minbias
 ```
-The script writes two SVG dashboards per CSV (all printed taus and those with relative isolation below 10%), each with an eta-phi scatter plot and a mother particle ID histogram, plus histogram data files and the generated gnuplot script in `tau_plots/` by default. The testbench prints taus with pT above 10 and reports relative isolation as cone energy divided by reconstructed tau pT. For another simulation dataset, pass its CSV file(s) to the testbench, capture the output to a log, then pass that log to the Python script. Choose a different plot destination with `--output-dir`.
 
-### 3. Generate "RTL"
+To generate TAU algorithm test vector files:
+
+```
+source ./setup.sh
+c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o tvgen_tau.exe ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./tvgen_tau.exe 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
+```
+
+### 6. Generate "RTL"
 
 This generates the firmware RTL, which is to be used with the core framework to produce a bitfile eventually.
 ```
 source ./setup.sh
-vitis-run --mode hls --tcl run_csynth.tcl
+ALGORITHM=STATS vitis-run --mode hls --tcl run_csynth.tcl
 ```
 
-### 4. Generate "bit file"
+### 7. Check with COSIM
+
+The RTL generated should be checked with Xilix simulation tool before trying out on hardware. Here is an example:
+```
+source ./setup.sh
+ALGORITHM=STATS vitis-run --mode hls --tcl run_cosim.tcl
+```
+
+### 8. Generate "bit file"
 
 One needs to setup submodules directory APx core firmware following Ales Svetek's instructions. 
 

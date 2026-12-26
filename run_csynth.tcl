@@ -3,14 +3,25 @@ if { [ info exists env(CMSSW_BASE) ] } {
 } else { 
     set CMSSW_BASE /cvmfs/cms.cern.ch/el9_amd64_gcc12/cms/cmssw/CMSSW_15_1_2 
 }
-set cflags "-std=c++14 -I${CMSSW_BASE}/src"
+if { [ info exists env(ALGORITHM) ] } {
+    set ALGORITHM $env(ALGORITHM)
+} else {
+    set ALGORITHM STATS
+}
+
+set cflags "-std=c++17 -I${CMSSW_BASE}/src -DALGORITHM=${ALGORITHM}"
 
 # open the project
-open_project -reset algo_top_csynth
+open_project -reset algo_top_${ALGORITHM}_csynth
 set_top algo_top
 add_files firmware/algo_top.cpp -cflags "${cflags}"
 add_files firmware/topx.cpp -cflags "${cflags}"
-add_files firmware/geawis.cpp -cflags "${cflags}"
+
+if {$ALGORITHM eq "TAU"} {
+    add_files firmware/tau.cpp -cflags "${cflags}"
+} else {
+    add_files firmware/stats.cpp -cflags "${cflags}"
+}
 
 # reset the solution
 open_solution -reset "solution"

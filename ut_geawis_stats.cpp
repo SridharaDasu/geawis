@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "firmware/geawis.h"
+#include "firmware/stats.h"
 
 #ifndef NEVENTS
 #define NEVENTS 1000
@@ -20,7 +20,6 @@ static std::uniform_int_distribution<unsigned int> distrib7FF(0, 0x7FF);
 static std::uniform_int_distribution<unsigned int> distribFFF(0, 0xFFF);
 static std::uniform_int_distribution<unsigned int> distrib3(0, 0x3);
 static std::uniform_int_distribution<unsigned int> distrib6(0, 0x3F);
-static std::uniform_int_distribution<int> distribMotherId(-32768, 32767);
 
 void getRandomParticles(Particle_T *particles) {
 
@@ -29,8 +28,6 @@ void getRandomParticles(Particle_T *particles) {
     particles[i].hwEta = distribFFF(gen);
     particles[i].hwPhi = distrib7FF(gen);
     particles[i].pid.bits = distrib3(gen);
-    particles[i].reliso = distrib6(gen);
-    particles[i].motherid = distribMotherId(gen);
   }
   
 }
@@ -55,9 +52,8 @@ void getDataFromFile(const char *fileName, Particle_T *particles) {
       >> particles[i].hwPt >> comma
       >> particles[i].hwEta >> comma
       >> particles[i].hwPhi >> comma
-      >> particles[i].pid.bits >> comma
-      >> particles[i].reliso >> comma
-      >> particles[i].motherid;
+      >> particles[i].pid.bits;
+    difs.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
   }
 }
 
@@ -98,9 +94,6 @@ int main(int argc, char **argv) {
       getRandomParticles(particles);
     }
 
-    GEACtrlToken token_d;
-    GEACtrlToken token_q;
-
     Stats lcl_stats;
     lcl_stats.sum = 0;
     lcl_stats.maxval = 0;
@@ -120,7 +113,7 @@ int main(int argc, char **argv) {
     
     // HLS Stats Calculation
     Stats hls_stats;
-    geawis_stats(particles, hls_stats, token_d, token_q);
+    geawis_stats(particles, hls_stats);
 
     if (lcl_stats.sum != hls_stats.sum)
       std::cerr << "Sum (lcl, hls)= " << lcl_stats.sum << "; " << hls_stats.sum << std::endl;
