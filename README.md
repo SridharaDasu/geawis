@@ -54,6 +54,7 @@ In this step we run C simulation using Vitis 2025.2. Compiling requires access t
 source ./setup.sh
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
+```
 
 The same environment variables configure C/RTL co-simulation:
 ```
