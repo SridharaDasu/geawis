@@ -13,7 +13,7 @@ if { [ info exists env(ALGORITHM) ] } {
 # Configuration
 set cflags "-std=c++17 -I${CMSSW_BASE}/src -DALGORITHM=${ALGORITHM}"
 
-set nevents 10
+set nevents 18
 if {[info exists env(GEAWIS_NEVENTS)]} {
     set nevents $env(GEAWIS_NEVENTS)
 }
@@ -33,7 +33,7 @@ if {$inputFile ne ""} {
 }
 
 # Project
-open_project -reset "algo_top_csim"
+open_project -reset "algo_top_${ALGORITHM}_csim"
 
 set_top algo_top
 
