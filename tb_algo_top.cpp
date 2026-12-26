@@ -228,10 +228,12 @@ int main(int argc, char** argv) {
 	  // Note that the output is returned in the first 9 clock ticks after the first event is processed
 	  // Therefore, the last event output will be skipped because we need more calls to algo_top - run a minimum of 2 events to test with 1 event
 	  // For debugging just print the output for every clocktick although it is only valid for some clock ticks
-	  std::cout << "Event = " << event
+#if DEBUG
+    std::cout << "Event = " << event
 		    << "; Clock Tick = " << counter
 		    << "; raw = " << std::hex << link_out[i] << std::dec
 		    << std::endl;
+#endif
 	  if (event > 0 and counter < N_OUT_CANDIDATES) {
 	    Tau_T tau;
 	    tau.hwPt = link_out[i].range(13, 0);
