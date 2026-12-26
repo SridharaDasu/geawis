@@ -4,8 +4,14 @@ if { [ info exists env(CMSSW_BASE) ] } {
     set CMSSW_BASE /cvmfs/cms.cern.ch/el9_amd64_gcc12/cms/cmssw/CMSSW_15_1_2 
 }
 
+if { [ info exists env(ALGORITHM) ] } {
+    set ALGORITHM $env(ALGORITHM)
+} else {
+    set ALGORITHM STATS
+}
+
 # Configuration
-set cflags "-std=c++17 -I${CMSSW_BASE}/src"
+set cflags "-std=c++17 -I${CMSSW_BASE}/src -DALGORITHM=${ALGORITHM}"
 
 set nevents 10
 if {[info exists env(GEAWIS_NEVENTS)]} {
@@ -34,7 +40,13 @@ set_top algo_top
 add_files -tb tb_algo_top.cpp -cflags "${cflags}"
 add_files firmware/algo_top.cpp -cflags "${cflags}"
 add_files firmware/topx.cpp -cflags "${cflags}"
-add_files firmware/geawis.cpp -cflags "${cflags}"
+
+
+if {$ALGORITHM eq "TAU"} {
+    add_files firmware/tau.cpp -cflags "${cflags}"
+} else {
+    add_files firmware/stats.cpp -cflags "${cflags}"
+}
 
 # Solution
 open_solution -reset "solution"

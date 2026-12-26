@@ -9,7 +9,6 @@ struct Tau_T {
   pt2_t hwPt;
   glbeta_t hwEta;
   glbphi_t hwPhi;
-  ap_int<16> motherid;
   ap_int<3> charge;
   ap_uint<3> nProngs;
   ap_uint<4> nPhotons;

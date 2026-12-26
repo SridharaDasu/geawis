@@ -23,4 +23,17 @@ public:
   ParticleID pid;
 };
 
+#define STATS 1
+#define TAU 2
+#define LGN 3
+#define VAE 4
+
+#if ALGORITHM == TAU
+#include "tau.h"
+#elif ALGORITHM == LGN
+#include "lgn.h"
+#else
+#include "stats.h"
+#endif
+
 #endif

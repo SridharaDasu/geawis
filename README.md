@@ -71,8 +71,24 @@ GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run
 To generate test vectors, use:
 ```
 source ./setup.sh
-c++ -I"$XILINX_HLS/include" -I"$CMSSW_BASE/src" -I./ tb_algo_top.cpp firmware/geawis.cpp firmware/topx.cpp -o tb_algo_top
-tb_algo_top 10000 data/minbias.csv hwtest/minbias
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o tb_algo_top tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./tb_algo_top 10000 data/minbias.csv hwtest/minbias
+```
+The statistics output is valid on the 54th call of each event. The four
+14-bit fields contain fixed-point values with two fractional bits.
+
+To check event timing, link rotation, and fixed-point statistics deterministically:
+```
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_algo_top_stats ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_algo_top_stats
+```
+To check the corresponding tau output timing:
+```
+c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_algo_top_tau ut_algo_top_tau.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./ut_algo_top_tau
 ```
 
 ### 4. Generate "RTL"

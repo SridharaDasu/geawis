@@ -88,7 +88,6 @@ void clearTau(Tau_T &tau) {
   tau.hwPt = 0;
   tau.hwEta = 0;
   tau.hwPhi = 0;
-  tau.motherid = 0;
   tau.charge = 0;
   tau.nProngs = 0;
   tau.nPhotons = 0;
@@ -248,7 +247,6 @@ void geawis_taus(Particle_T in_particles[NPARTICLES], Tau_T taus[NTAUS]) {
     if (tauPhi < -kPhiPeriod / 2) tauPhi += kPhiPeriod;
     candidate.hwEta = tauEta;
     candidate.hwPhi = tauPhi;
-    candidate.motherid = in_particles[seed].motherid;
     candidate.charge = cluster.charge;
     candidate.nProngs = cluster.nProngs;
     candidate.nPhotons = cluster.nPhotons;
@@ -318,5 +316,4 @@ void geawis_taus(Particle_T in_particles[NPARTICLES], Tau_T taus[NTAUS]) {
     nTaus = newCount;
   }
 
-  token_q = token_d;
 }
