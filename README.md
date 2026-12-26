@@ -38,7 +38,7 @@ The goal is to implement a Global Event Analysis (GEA) system that digests these
 This block directly receives 144 PUPPI candidates and control token, and produces a Stats object, which contains average, variance, etc. This is just a test block which needs to be replaced with a useful algorithm.
 
 ## Simulation
-The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis.
+The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis. There is also an option to use fast physics simulation data - see data subdirectory for instructions to generate those CSV files.
 
 ### 1. Setup `geawis`
 The first step is to set up geawis.
@@ -52,54 +52,97 @@ cd geawis
 In this step we run C simulation using Vitis 2025.2. Compiling requires access to datatypes.h, which is in CMSSW area. If you are working on a machine with /cvmfs it should work fine. Load the local CMS and Vitis environment, then invoke `vitis-run`. `GEAWIS_NEVENTS` sets the number of events; `GEAWIS_INPUT` optionally selects a CSV input file. Leave `GEAWIS_INPUT` unset to use random input.
 ```
 source ./setup.sh
-GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
-```
-To directly test the fixed-point statistics against the software reference, run:
-```
-GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim_geawis.tcl
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim_geawis.tcl
-```
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
+
 The same environment variables configure C/RTL co-simulation:
 ```
-GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
 ```
 `run_csim_topx.tcl` and `run_csynth.tcl` do not read event or input data, so these variables do not affect them.
 
-### 3. Generate test vectors
+### 3. Development
 
-To generate test vectors, use:
+The repository is setup to handle multiple algorithms. Each algorithm must be used separately in the current setup. Which algorithm is used is controlled by the environment variable ALGORITHM.
+
+The available algorithms are presently: STATS and TAU
+
+STATS algorithm is fully tested, all the way to the hardware testing. However, TAU algorithm is in development.
+
+For developing your own algorithm create code in files: firmware/<your-algo-name>.h and firmware/<your-algo-name>.cpp
+
+Edit geawis.h, tb_algo_top.cpp, run_csim.tcl, run_cosim.tcl, run_csynth.tcl and clone TAU sections with your algorithm name. All commands should then work with ALGORITHM=<your-algo-name> in below.
+
+### 4. Unit tests
+
+There are some unit tests setup for checking code, which you can skip. It is best to prepare them as standalone binaries and run. Here is the command for that:
+
 ```
 source ./setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
-  -o tb_algo_top tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./tb_algo_top 10000 data/minbias.csv hwtest/minbias
+  -o ut_algo_top_stats ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_algo_top_stats 10000 data/minbias.csv
 ```
-The statistics output is valid on the 54th call of each event. The four
-14-bit fields contain fixed-point values with two fractional bits.
 
-To check event timing, link rotation, and fixed-point statistics deterministically:
+You can also avoid algo_top interface, i.e., avoid the handling of time multiplexing, and test your algorithm directly, for example:
+```
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o ut_geawis_stats ut_geawis_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./ut_geawis_stats 10000 data/minbias.csv
+```
+
+To check event timing, link rotation, and fixed-point statistics deterministically, use:
 ```
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o ut_algo_top_stats ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
 ./ut_algo_top_stats
 ```
-To check the corresponding tau output timing:
+Similarly, to check the tau output :
 ```
 c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o ut_algo_top_tau ut_algo_top_tau.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
 ./ut_algo_top_tau
 ```
 
-### 4. Generate "RTL"
+### 5. Generate test vectors
+
+You can also build the testbench itself using UNIX system compiler. This allows faster runs compared to using vitis_run. You can also use this build to generate your test vectors. 
+
+To generate STATS algorithm test vector files:
+```
+source ./setup.sh
+c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o tb_algo_top tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
+./tb_algo_top 100 data/minbias.csv hwtest/minbias
+```
+
+To generate TAU algorithm test vector files:
+
+```
+source ./setup.sh
+c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
+  -o tb_algo_top ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
+./tb_algo_top 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
+```
+
+
+### 6. Generate "RTL"
 
 This generates the firmware RTL, which is to be used with the core framework to produce a bitfile eventually.
 ```
 source ./setup.sh
-vitis-run --mode hls --tcl run_csynth.tcl
+ALGORITHM=STATS vitis-run --mode hls --tcl run_csynth.tcl
 ```
 
-### 5. Generate "bit file"
+### 7. Check with COSIM
+
+The RTL generated should be checked with Xilix simulation tool before trying out on hardware. Here is an example:
+```
+source ./setup.sh
+ALGORITHM=STATS vitis-run --mode hls --tcl run_cosim.tcl
+```
+
+### 8. Generate "bit file"
 
 One needs to setup submodules directory APx core firmware following Ales Svetek's instructions. 
 
