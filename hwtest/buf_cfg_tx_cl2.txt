@@ -1,0 +1,3 @@
+BUFFER OPERATION COLUMN BC0_DELAY    LOOP_MODE
+T108     stream_capture 1       5         single
+

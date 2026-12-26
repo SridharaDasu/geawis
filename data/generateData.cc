@@ -7,6 +7,7 @@ using namespace std;
 using namespace Pythia8; 
 
 #include "UltraFastSim.h"
+#include "TauAncestry.h"
 
 #include "EventAnalysis.h"
 
@@ -115,6 +116,8 @@ int main(int argc, char **argv) {
       continue;
     }
 
+    geawis::storeTauAncestorsInMother2(pythia.event);
+
     // List first few events, both hard process and complete events.
     if (iEvent < nList) { 
       pythia.info.list();
@@ -140,7 +143,7 @@ int main(int argc, char **argv) {
 	  if(particle.status() > 0) {
 	    if(particle.isVisible()) {
 	      if(particle.pT() > 0.5) {
-		pythia.event.append(particle);
+		geawis::appendUntaggedPileup(pythia.event, particle);
 	      }
 	    }
 	  }

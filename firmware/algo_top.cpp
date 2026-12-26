@@ -1,7 +1,6 @@
 // #include <iostream>
 #include "algo_top.h"
 #include "topx.h"
-#include "data.h"
 #include "geawis.h"
 
 void processInputLinks(
@@ -37,7 +36,7 @@ void processInputLinks(
 #pragma HLS UNROLL
         ap_uint<64> value = selected_input[i][j];
         unsigned int ip = i * N_OUT_CANDIDATES + j;
-        in_particles[ip].hwPt = value.range(13, 0);
+        in_particles[ip].hwPt.range() = value.range(13, 0);
         in_particles[ip].hwEta = value.range(23, 14);
         in_particles[ip].hwPhi = value.range(33, 24);
         in_particles[ip].pid.bits = value.range(36, 34);
@@ -46,19 +45,30 @@ void processInputLinks(
   }
 }
 
-void processOutputLinks(Stats &stats, ap_uint<64> link_out[N_OUTPUT_LINKS]) {
-#pragma HLS ARRAY_PARTITION variable=link_out complete dim=0
+#if ALGORITHM == TAU
+void processOutputLinks(Tau_T &tau, ap_uint<64> &link_out) {
 #pragma HLS PIPELINE II=1
-  for (int i = 0; i < N_OUTPUT_LINKS; i++) {
-#pragma HLS UNROLL
-    ap_uint<64> packed = 0;
-    packed.range(13, 0) = stats.average;
-    packed.range(27, 14) = stats.maxval;
-    packed.range(41, 28) = stats.minval;
-    packed.range(55, 42) = stats.variance;
-    link_out[i] = packed;
-  }
+  ap_uint<64> packed = 0;
+  packed.range(13,  0) = tau.hwPt;
+  packed.range(23, 14) = tau.hwEta;
+  packed.range(33, 24) = tau.hwPhi;
+  packed.range(36, 34) = tau.charge;
+  packed.range(39, 37) = tau.nProngs;
+  packed.range(43, 40) = tau.nPhotons;
+  packed.range(56, 44) = tau.totalIso;
+  link_out = packed;
 }
+#else
+void processOutputLinks(Stats &stats, ap_uint<64> &link_out) {
+#pragma HLS PIPELINE II=1
+  ap_uint<64> packed = 0;
+  packed.range(13, 0) = stats.average.range();
+  packed.range(27, 14) = stats.maxval.range();
+  packed.range(41, 28) = stats.minval.range();
+  packed.range(55, 42) = stats.variance.range();
+  link_out = packed;
+}
+#endif
 
 void algo_top(ap_uint<64> link_in[N_INPUT_LINKS], ap_uint<64> link_out[N_OUTPUT_LINKS]){
 #pragma HLS ARRAY_PARTITION variable=link_in complete dim=0
@@ -67,17 +77,40 @@ void algo_top(ap_uint<64> link_in[N_INPUT_LINKS], ap_uint<64> link_out[N_OUTPUT_
 #pragma HLS INTERFACE ap_ctrl_hs port=return
 
   Particle_T in_particles[NPARTICLES];
-  Stats stats;
-  GEACtrlToken d = {0, true, true};
-  GEACtrlToken q = {0, false, false};
   static ap_uint<6> clock_tick = 0;
   static ap_uint<2> tm18_counter = 0;
 
+  // Only the first link is used - set others to 0xDEADBEEF
+  for (int i = 1; i < N_OUTPUT_LINKS; i++) {
+#pragma HLS UNROLL
+    link_out[i] = 0xDEADBEEF;
+  }
+
   processInputLinks(tm18_counter, link_in, in_particles);
   clock_tick++;
+#if ALGORITHM == TAU
+  static Tau_T taus[NTAUS];
+#pragma HLS ARRAY_PARTITION variable=taus complete dim=0
+  if (clock_tick == N_INP_CANDIDATES) { // Processes data only when all input candidates are available
+    geawis_taus(in_particles, taus);
+  }
+  if (clock_tick <= NTAUS) { // Return the previous event's results on the first NTAUS ticks.
+    processOutputLinks(taus[clock_tick - 1], link_out[0]);
+  }
+  else {
+    link_out[0] = 0;
+  }
+#else
+  if (clock_tick == N_INP_CANDIDATES) { // Processes data only when all input candidates are available and returns results on the first output link
+    Stats stats;
+    geawis_stats(in_particles, stats);
+    processOutputLinks(stats, link_out[0]);
+  }
+  else {
+    link_out[0] = 0;
+  }
+#endif
   if (clock_tick == N_INP_CANDIDATES) {
-    geawis_stats(in_particles, stats, d, q);
-    processOutputLinks(stats, link_out);
     clock_tick = 0;
     if (tm18_counter == 2) {
       tm18_counter = 0;
@@ -86,11 +119,4 @@ void algo_top(ap_uint<64> link_in[N_INPUT_LINKS], ap_uint<64> link_out[N_OUTPUT_
       tm18_counter++;
     }
   }
-  else {
-    for (int i = 0; i < N_OUTPUT_LINKS; i++) {
-#pragma HLS UNROLL
-      link_out[i] = 0;
-    }
-  }
-
 }
