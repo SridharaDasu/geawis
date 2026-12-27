@@ -33,7 +33,7 @@ The main algorithm playground to process puppi candidates is `geawis`
 
 The goal is to implement a Global Event Analysis (GEA) system that digests these 144 puppi candidates using an ML-based algorithm to create a(some) score(s) to classify the event. The score(s) for each event can be forwarded to the L1 Global Trigger, every bunch crossing, i.e. TM1, which can take a decision on the status of the event.
 
-### Example algorithm: `StatsAlgo` Architecture
+### Example algorithm: `StatsAlgo`
 
 This block directly receives 144 PUPPI candidates and control token, and produces a Stats object, which contains average, variance, etc. This is just a test block which needs to be replaced with a useful algorithm. For instance, one can use this as a template for swapping in a real ML-based algorithm.
 
@@ -45,9 +45,9 @@ The available algorithms are presently: STATS, TAU and LGN
 
 STATS algorithm is fully tested, all the way to the hardware testing. However, TAU algorithm is in development. LGN is from Lino, also in test.
 
-For developing your own algorithm create code in files: firmware/<your-algo-name>.h and firmware/<your-algo-name>.cpp
+For developing your own algorithm create code in files: `firmware/<your-algo-name>.h` and `firmware/<your-algo-name>.cpp`
 
-Do edit geawis.h, tb_algo_top.cpp, run_csim.tcl, run_cosim.tcl, run_csynth.tcl and clone TAU sections with your algorithm name. All commands should then work with ALGORITHM=<your-algo-name> in the instructions given below.
+Do edit `geawis.h`, `tb_algo_top.cpp`, `run_csim.tcl`, `run_cosim.tcl`, `run_csynth.tcl` and clone TAU sections with your algorithm name. All commands should then work with `ALGORITHM=<your-algo-name>` in the instructions given below.
 
 ## Usage Instructions
 
@@ -151,7 +151,7 @@ The bitfile generation could take several hours.
 
 ### LGN classifier
 
-`algo_top` can run a trained **logic gate network (LGN)** classifier by using ALGORITHM=LGN.
+This setup can run a trained **logic gate network (LGN)** classifier by using ALGORITHM=LGN.
 
 Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). That project consumes the same 144-puppi-candidate CSVs this repo's `data/generateData` produces, and hands back a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
 
@@ -166,7 +166,7 @@ To check the generated circuit is bit-exact with the reference C model the train
 source ./setup.sh
 vitis-run --mode hls --tcl run_csim_lgn.tcl
 ```
-To exercise the LGN path through the full `algo_top` csim, set `GEAWIS_USE_LGN=1`:
+To exercise the LGN path through the full `algo_top` csim, set `ALGORITHM=LGN`:
 ```
 GEAWIS_NEVENTS=1000 ALGORITHM=LGN vitis-run --mode hls --tcl run_csim.tcl
 ```
