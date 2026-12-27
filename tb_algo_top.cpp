@@ -4,6 +4,7 @@
 #include <random>
 #include <cmath>
 #include <iomanip>
+#include <cstdlib>
 #include <string>
 
 #include "firmware/geawis.h"
@@ -157,6 +158,8 @@ int main(int argc, char** argv) {
     if (argc >= 2) {
       nevents = atoi(argv[1]);
     }
+    const char* use_lgn_env = getenv("GEAWIS_USE_LGN");
+    ap_uint<1> use_lgn = (use_lgn_env != nullptr && std::string(use_lgn_env) == "1") ? 1 : 0;
     bool fileInput = false;
     char *fileName;
     std::ifstream difs;
@@ -209,6 +212,12 @@ int main(int argc, char** argv) {
         }
 	// Output link processing starts when one full cycle of input link data is sent to algo_top
 	for (int i = 0; i < N_OUTPUT_LINKS; i++) {
+#if DEBUG
+	  std::cout << "Event = " << event
+		    << "; Clock Tick = " << counter
+		    << "; raw = " << std::hex << link_out[i] << std::dec
+		    << std::endl;
+#endif
 #if ALGORITHM == STATS
 	  // Note that the output is only valid on the last clock tick for the event
 	  if (counter == N_INP_CANDIDATES - 1) {
@@ -228,12 +237,6 @@ int main(int argc, char** argv) {
 	  // Note that the output is returned in the first 9 clock ticks after the first event is processed
 	  // Therefore, the last event output will be skipped because we need more calls to algo_top - run a minimum of 2 events to test with 1 event
 	  // For debugging just print the output for every clocktick although it is only valid for some clock ticks
-#if DEBUG
-    std::cout << "Event = " << event
-		    << "; Clock Tick = " << counter
-		    << "; raw = " << std::hex << link_out[i] << std::dec
-		    << std::endl;
-#endif
 	  if (event > 0 and counter < N_OUT_CANDIDATES) {
 	    Tau_T tau;
 	    tau.hwPt = link_out[i].range(13, 0);
@@ -251,6 +254,14 @@ int main(int argc, char** argv) {
 		      << "; nProngs = " << tau.nProngs
 		      << "; nPhotons = " << tau.nPhotons
 		      << "; totalIso = " << tau.totalIso
+		      << std::endl;
+	  }
+#elif ALGORITHM == LGN
+	  // Note that the output is only valid on the last clock tick for the event
+	  if (counter == N_INP_CANDIDATES - 1) {
+	    ap_uint<2> lgn_class = link_out[i].range(1, 0);
+	    std::cout << "LGN for " << counter
+		      << "; lgn_class = " << lgn_class
 		      << std::endl;
 	  }
 #endif

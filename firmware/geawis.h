@@ -32,7 +32,7 @@ public:
 #include "tau.h"
 #elif ALGORITHM == LGN
 #include "lgn.h"
-#else
+#else // ALGORITHM == STATS is the default
 #include "stats.h"
 #endif
 

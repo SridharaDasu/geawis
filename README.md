@@ -35,9 +35,22 @@ The goal is to implement a Global Event Analysis (GEA) system that digests these
 
 ### Example algorithm: `StatsAlgo` Architecture
 
-This block directly receives 144 PUPPI candidates and control token, and produces a Stats object, which contains average, variance, etc. This is just a test block which needs to be replaced with a useful algorithm.
+This block directly receives 144 PUPPI candidates and control token, and produces a Stats object, which contains average, variance, etc. This is just a test block which needs to be replaced with a useful algorithm. For instance, one can use this as a template for swapping in a real ML-based algorithm.
 
-## Simulation
+## Development of algorithms
+
+The repository is setup to handle multiple algorithms. Each algorithm must be used separately in the current setup. Which algorithm is used is controlled by the environment variable ALGORITHM.
+
+The available algorithms are presently: STATS, TAU and LGN
+
+STATS algorithm is fully tested, all the way to the hardware testing. However, TAU algorithm is in development. LGN is from Lino, also in test.
+
+For developing your own algorithm create code in files: firmware/<your-algo-name>.h and firmware/<your-algo-name>.cpp
+
+Do edit geawis.h, tb_algo_top.cpp, run_csim.tcl, run_cosim.tcl, run_csynth.tcl and clone TAU sections with your algorithm name. All commands should then work with ALGORITHM=<your-algo-name> in the instructions given below.
+
+## Usage Instructions
+
 The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis. There is also an option to use fast physics simulation data - see data subdirectory for instructions to generate those CSV files.
 
 ### 1. Setup `geawis`
@@ -56,19 +69,7 @@ ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
 ```
 
-### 3. Development of algorithms
-
-The repository is setup to handle multiple algorithms. Each algorithm must be used separately in the current setup. Which algorithm is used is controlled by the environment variable ALGORITHM.
-
-The available algorithms are presently: STATS and TAU
-
-STATS algorithm is fully tested, all the way to the hardware testing. However, TAU algorithm is in development.
-
-For developing your own algorithm create code in files: firmware/<your-algo-name>.h and firmware/<your-algo-name>.cpp
-
-Edit geawis.h, tb_algo_top.cpp, run_csim.tcl, run_cosim.tcl, run_csynth.tcl and clone TAU sections with your algorithm name. All commands should then work with ALGORITHM=<your-algo-name> in below.
-
-### 4. Unit tests
+### 3. Unit tests
 
 There are some unit tests setup for checking code, which you can skip. It is best to prepare them as standalone binaries and run. Here is the command for that:
 
@@ -93,7 +94,7 @@ c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
 ./ut_algo_top_tau.exe
 ```
 
-### 5. Generate test vectors
+### 4. Generate test vectors
 
 You can also build the testbench itself using UNIX system compiler to prepare test vectors. Note that this executable also allows faster runs compared to using vitis_run. Therefore, you can use this executable to debug faster than always runing through vitis_run, although vitis_run using tcl scripts are necessary steps to validate CSIM, generate RTL and check with COSIM.
 
@@ -114,7 +115,7 @@ c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
 ./tvgen_tau.exe 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
 ```
 
-### 6. Generate "RTL"
+### 5. Generate "RTL"
 
 This generates the firmware RTL, which is to be used with the core framework to produce a bitfile eventually.
 ```
@@ -122,7 +123,7 @@ source ./setup.sh
 ALGORITHM=STATS vitis-run --mode hls --tcl run_csynth.tcl
 ```
 
-### 7. Check with COSIM
+### 6. Check with COSIM
 
 The RTL generated should be checked with Xilix simulation tool before trying out on hardware.
 The same environment variables used to configure CSIM also work for RTL co-simulation.
@@ -131,7 +132,7 @@ Here is an example:
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
 ```
 
-### 8. Generate "bit file"
+### 7. Generate "bit file"
 
 One needs to setup submodules directory APx core firmware following Ales Svetek's instructions. 
 
@@ -145,3 +146,31 @@ cd targets/xF13P/
 make
 ```
 The bitfile generation could take several hours.
+
+## Alternative algorithms
+
+### LGN classifier
+
+`algo_top` can run a trained **logic gate network (LGN)** classifier by using ALGORITHM=LGN.
+
+Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). That project consumes the same 144-puppi-candidate CSVs this repo's `data/generateData` produces, and hands back a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
+
+Turning that handoff into firmware is a single codegen step:
+```
+python3 scripts/generate_lgn_firmware.py lgn_stuff/<model_dir>
+```
+This (re)generates `firmware/lgn.cpp` in full: the thresholds table, the boolean gate network (transcribed straight from `circuit.json`), and `lgn_classify()` tying them together. It's a committed, generated output -- re-run the script and re-commit after retraining. `firmware/lgn.h` is the one hand-written, stable file: just the `lgn_classify()` declaration `algo_top.cpp` calls.
+
+To check the generated circuit is bit-exact with the reference C model the training pipeline emits:
+```
+source ./setup.sh
+vitis-run --mode hls --tcl run_csim_lgn.tcl
+```
+To exercise the LGN path through the full `algo_top` csim, set `GEAWIS_USE_LGN=1`:
+```
+GEAWIS_NEVENTS=1000 ALGORITHM=LGN vitis-run --mode hls --tcl run_csim.tcl
+```
+
+`ALGORITHM=LGN` can be used with run_cosim.tcl and run_csynth.tcl as well.
+
+
