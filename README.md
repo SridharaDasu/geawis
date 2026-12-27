@@ -1,7 +1,7 @@
 # L1 TEST PROJECT
 
 <p align="center">
-    <img src=".structure.png" alt="algo_top firmware flow chart" width="80%">
+    <img src="plots/structure.png" alt="algo_top firmware flow chart" width="80%">
 </p>
 
 ## Overview
@@ -51,7 +51,7 @@ Do edit `geawis.h`, `tb_algo_top.cpp`, `run_csim.tcl`, `run_cosim.tcl`, `run_csy
 
 ## Usage Instructions
 
-The setup is trivial - it simply generates a dataset with random values distributed uniformly and sends it to Vitis. There is also an option to use fast physics simulation data - see data subdirectory for instructions to generate those CSV files.
+By default, the testbench sends uniformly distributed random values to Vitis. To use simulated events, follow the [CSV generation instructions](generator/README.md). Run the examples below from the repository root. Each sample’s CSV is in `data/<sample>/<sample>.csv`, such as `data/minbias/minbias.csv` or `data/hllhc-z-tau/hllhc-z-tau.csv`.
 
 ### 1. Setup `geawis`
 The first step is to set up geawis.
@@ -66,7 +66,7 @@ In this step we run C simulation using Vitis 2025.2. Compiling requires access t
 ```
 source setup.sh
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
-ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
 ```
 
 ### 3. Unit tests
@@ -77,14 +77,14 @@ There are some unit tests setup for checking code, which you can skip. It is bes
 source setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o ut_algo_top_stats.exe ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./ut_algo_top_stats.exe 10000 data/minbias.csv
+./ut_algo_top_stats.exe 10000 data/minbias/minbias.csv
 ```
 
 You can also avoid algo_top interface, i.e., avoid the handling of time multiplexing, and test your algorithm directly, for example:
 ```
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o ut_geawis_stats.exe ut_geawis_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./ut_geawis_stats.exe 10000 data/minbias.csv
+./ut_geawis_stats.exe 10000 data/minbias/minbias.csv
 ```
 
 Similarly, to check the tau output :
@@ -103,7 +103,7 @@ To generate STATS algorithm test vector files:
 source setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o tvgen_stats.exe tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
-./tvgen_stats.exe 100 data/minbias.csv hwtest/minbias
+./tvgen_stats.exe 100 data/minbias/minbias.csv hwtest/minbias
 ```
 
 To generate TAU algorithm test vector files:
@@ -112,7 +112,7 @@ To generate TAU algorithm test vector files:
 source setup.sh
 c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o tvgen_tau.exe ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
-./tvgen_tau.exe 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
+./tvgen_tau.exe 100 data/hllhc-z-tau/hllhc-z-tau.csv hwtest/hllhc-z-tau
 ```
 
 ### 5. Generate "RTL"
@@ -129,7 +129,7 @@ The RTL generated should be checked with Xilix simulation tool before trying out
 The same environment variables used to configure CSIM also work for RTL co-simulation.
 Here is an example:
 ```
-ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
+ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias/minbias.csv vitis-run --mode hls --tcl run_cosim.tcl
 ```
 
 ### 7. Generate "bit file"
@@ -153,7 +153,7 @@ The bitfile generation could take several hours.
 
 This setup can run a trained **logic gate network (LGN)** classifier by using ALGORITHM=LGN.
 
-Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). That project consumes the same 144-puppi-candidate CSVs this repo's `data/generateData` produces, and hands back a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
+Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). That project consumes the same 144-puppi-candidate CSVs this repo's [`generator/generateData.exe`](generator/README.md) produces, and hands back a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
 
 Turning that handoff into firmware is a single codegen step:
 ```

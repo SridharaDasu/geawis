@@ -30,22 +30,22 @@ CMSSWINCLUDES=-I${CMSSW_BASE}/src
 INCLUDES = -I. -I../.. $(PYINCLUDES) $(FASTJETINCLUDES) $(ROOTINCLUDES) $(XILINXINCLUDES) $(CMSSWINCLUDES)
 LDLIBS = -L. $(PYLDLIBS) $(FASTJETLDLIBS) $(ROOTLDLIBS)
 
-all : generateData
+all : generateData.exe
 	@echo Built $@
 
 clean :
-	rm -rf generateData tb_tau_ancestry *.a *.o
+	rm -rf generateData.exe tb_tau_ancestry.exe *.a *.o
 
-generateData : generateData.cc libGEAWisData.a TauAncestry.h
+generateData.exe : generateData.cc libGEAWisData.a TauAncestry.h
 	$(LD) $(CXXFLAGS) $(INCLUDES) $(LDFLAGS) $(filter %.cc %.a,$^) $(LDLIBS) -o $@
 	@echo Built $@
 
-tb_tau_ancestry : tb_tau_ancestry.cpp libGEAWisData.a TauAncestry.h
+tb_tau_ancestry.exe : tb_tau_ancestry.cpp libGEAWisData.a TauAncestry.h
 	$(LD) $(CXXFLAGS) $(INCLUDES) $(LDFLAGS) $(filter %.cpp %.a,$^) $(LDLIBS) -o $@
 
 .PHONY: test-tau-ancestry
-test-tau-ancestry : tb_tau_ancestry
-	./tb_tau_ancestry hllhc-z-tau.cards 1000 25
+test-tau-ancestry : tb_tau_ancestry.exe
+	./tb_tau_ancestry.exe hllhc-z-tau.cards 1000 25
 
 libGEAWisData.a : libGEAWisData.a(EventAnalysis.o) libGEAWisData.a(UltraFastSim.o)
 	@echo Built $@

@@ -8,7 +8,7 @@
 using namespace std;
 
 #include "Pythia8/Pythia.h"
-using namespace Pythia8; 
+using namespace Pythia8;
 
 #include "TH1F.h"
 #include "TTree.h"
@@ -43,7 +43,7 @@ EventAnalysis::EventAnalysis(string inFileName) : fileName(inFileName) {
 }
 
 void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
-  
+
   // Event counter
 
   static unsigned int evt = 0;
@@ -53,9 +53,9 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
     dofs << "iEvent, iParticle, pt, eta, phi, pid, reliso, motherid" << endl;
   }
   evt++;
-  
+
   // Process the generator level event
-  
+
   int nStableParticles = 0;
   int nVisibleParticles = 0;
   int nInvisibleParticles = 0;
@@ -66,11 +66,11 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
       nStableParticles++;
       // Consider only visible particles -- ignores neutrinos
       if(particle.isVisible()) {
-	nVisibleParticles++;
-	// hNVisibleParticles->Fill(nVisibleParticles);
+        nVisibleParticles++;
+        // hNVisibleParticles->Fill(nVisibleParticles);
       }
       else {
-	nInvisibleParticles++;
+        nInvisibleParticles++;
       }
     }
   }
@@ -102,28 +102,28 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
       puppi.hwPhi = l1ct::Scales::makeGlbPhi(phi);
       puppi.motherid = particle.GetSecondMother();
       if (particle.GetPdgCode() == 11) {
-	puppi.pid = l1ct::ParticleID::PID::ELEMINUS;
+        puppi.pid = l1ct::ParticleID::PID::ELEMINUS;
       }
       else if (particle.GetPdgCode() == -11) {
-	puppi.pid = l1ct::ParticleID::PID::ELEPLUS;
+        puppi.pid = l1ct::ParticleID::PID::ELEPLUS;
       }
       else if (particle.GetPdgCode() == 13) {
         puppi.pid = l1ct::ParticleID::PID::MUMINUS;
       }
       else if (particle.GetPdgCode() == -13) {
-	puppi.pid = l1ct::ParticleID::PID::MUPLUS;
+        puppi.pid = l1ct::ParticleID::PID::MUPLUS;
       }
       else if (particle.GetPdgCode() == 22) {
-	puppi.pid = l1ct::ParticleID::PID::PHOTON;
+        puppi.pid = l1ct::ParticleID::PID::PHOTON;
       }
       else if (particle.GetPdgCode() == 211 || particle.GetPdgCode() == 321 || particle.GetPdgCode() == 2212) {
-	puppi.pid = l1ct::ParticleID::PID::HADPLUS;
+        puppi.pid = l1ct::ParticleID::PID::HADPLUS;
       }
       else if (particle.GetPdgCode() == -211 || particle.GetPdgCode() == -321 || particle.GetPdgCode() == -2212) {
-	puppi.pid = l1ct::ParticleID::PID::HADMINUS;
+        puppi.pid = l1ct::ParticleID::PID::HADMINUS;
       }
       else {
-	puppi.pid = l1ct::ParticleID::PID::HADZERO;
+        puppi.pid = l1ct::ParticleID::PID::HADZERO;
       }
     }
     dofs

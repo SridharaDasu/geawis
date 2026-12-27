@@ -13,14 +13,14 @@
 *.dat
 *.svg
 *.png
+!/plots/*.png
+/data/
 *.inp
 *.out
 *.exe
 __pycache__
 *.dump
 algo_top_*
-data/generateData
-data/tb_tau_ancestry
 tb_algo_top
 build
 submodules

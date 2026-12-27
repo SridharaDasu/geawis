@@ -11,18 +11,18 @@ cd "$(dirname "$0")"
 
 NEVENTS="${1:-1500000}"
 
-for c in minbias hllhc-z ttbar; do
-  sed -i -E "s/^(Main:numberOfEvents[[:space:]]*=[[:space:]]*)[0-9]+/\1${NEVENTS}/" "${c}.cards"
-done
+[[ "$NEVENTS" =~ ^[1-9][0-9]*$ ]] || { echo "Expected a positive event count" >&2; exit 1; }
+export GEAWIS_GENERATOR_EVENTS="$NEVENTS"
 
 for c in minbias hllhc-z ttbar; do
+  mkdir -p "../data/${c}"
   setsid bash -c "
     source ../setup.sh
     echo '=== ${c} (${NEVENTS} events) ==='; date
-    time ./generateData ${c}.cards
-  " < /dev/null > "${c}_generateData.log" 2>&1 &
+    time ./generateData.exe ${c}.cards
+  " < /dev/null > "../data/${c}/${c}_generateData.log" 2>&1 &
   disown
-  echo "Launched ${c} (PID $!) -> ${c}_generateData.log"
+  echo "Launched ${c} (PID $!) -> ../data/${c}/${c}_generateData.log"
 done
 
-echo "All three jobs launched in parallel. Tail progress with: tail -f data/*_generateData.log"
+echo "All three jobs launched in parallel. Tail progress with: tail -f data/*/*_generateData.log"

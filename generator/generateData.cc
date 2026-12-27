@@ -1,10 +1,12 @@
 // This simple program generates events for various physics processes.
+#include <cstdlib>
+#include <filesystem>
 
 using namespace std;
 #include <math.h>
 
 #include "Pythia8/Pythia.h"
-using namespace Pythia8; 
+using namespace Pythia8;
 
 #include "UltraFastSim.h"
 #include "TauAncestry.h"
@@ -22,7 +24,7 @@ int poisson(double mean, Rndm *rndmPtr) {
     else {
       g = exp(-mean);
     }
-  }    
+  }
   double em = -1;
   double t = 1;
   do {
@@ -38,10 +40,10 @@ int main(int argc, char **argv) {
 
   if(argc >= 2) pythia.readFile(argv[1]);
   else {
-    cerr << "Command syntax: " 
-	 << argv[0] 
-	 << " <command file name> [<runNumber>]" 
-	 << endl;
+    cerr << "Command syntax: "
+         << argv[0]
+         << " <command file name> [<runNumber>]"
+         << endl;
     exit(1);
   }
 
@@ -49,6 +51,7 @@ int main(int argc, char **argv) {
   if(argc == 3) runNumber = atoi(argv[2]);
 
   int    nEvents   = pythia.mode("Main:numberOfEvents");
+  if (const char* count = std::getenv("GEAWIS_GENERATOR_EVENTS")) nEvents = std::stoi(count);
   int    nList     = 1;
   int    nShow     = 1;
   int    nAbort    = pythia.mode("Main:timesAllowErrors");
@@ -69,7 +72,7 @@ int main(int argc, char **argv) {
   if (showCS) pythia.settings.listChanged();
   if (showAS) pythia.settings.listAll();
 
-  // List particle data.  
+  // List particle data.
   if (showCPD) pythia.particleData.listChanged();
   if (showAPD) pythia.particleData.listAll();
 
@@ -95,9 +98,10 @@ int main(int argc, char **argv) {
   }
 
   // Setup analysis class
-  string hFileName(argv[1]);
-  hFileName.erase(hFileName.rfind("."));  
-  EventAnalysis eventAnalysis(hFileName);
+  const std::filesystem::path cards(argv[1]);
+  const auto outputDir = std::filesystem::absolute(cards).parent_path() / ".." / "data" / cards.stem();
+  std::filesystem::create_directories(outputDir);
+  EventAnalysis eventAnalysis((outputDir / cards.stem()).string());
 
   // Ultra Fast Simulator
 
@@ -110,8 +114,8 @@ int main(int argc, char **argv) {
     if (!pythia.next()) {
       iAbort++;
       if(iAbort > nAbort) {
-	cerr << "Too many aborted events = " << nAbort << endl;
-	exit(1);
+        cerr << "Too many aborted events = " << nAbort << endl;
+        exit(1);
       }
       continue;
     }
@@ -119,7 +123,7 @@ int main(int argc, char **argv) {
     geawis::storeTauAncestorsInMother2(pythia.event);
 
     // List first few events, both hard process and complete events.
-    if (iEvent < nList) { 
+    if (iEvent < nList) {
       pythia.info.list();
       pythia.process.list();
       pythia.event.list();
@@ -131,33 +135,33 @@ int main(int argc, char **argv) {
       int pileupEventCount = 0;
       if(meanPileupEventCount > 0) pileupEventCount = poisson(meanPileupEventCount, rndmPtr);
       for (int puEvent = 0; puEvent < pileupEventCount; ) {
-	if(!pileupPythia->next()) continue;
-	double vx = rndmPtr->gauss()*2.; // Mean beam spread is 2 mm in x-y and 75 mm in z 
-	double vy = rndmPtr->gauss()*2.;
-	double vz = rndmPtr->gauss()*75.;
-	for(int i = 0; i < pileupPythia->event.size(); i++) {
-	  Particle& particle = pileupPythia->event[i];
-	  particle.xProd(vx+particle.xProd());
-	  particle.yProd(vy+particle.yProd());
-	  particle.zProd(vz+particle.zProd());
-	  if(particle.status() > 0) {
-	    if(particle.isVisible()) {
-	      if(particle.pT() > 0.5) {
-		geawis::appendUntaggedPileup(pythia.event, particle);
-	      }
-	    }
-	  }
-	}
-	puEvent++;
+        if(!pileupPythia->next()) continue;
+        double vx = rndmPtr->gauss()*2.; // Mean beam spread is 2 mm in x-y and 75 mm in z
+        double vy = rndmPtr->gauss()*2.;
+        double vz = rndmPtr->gauss()*75.;
+        for(int i = 0; i < pileupPythia->event.size(); i++) {
+          Particle& particle = pileupPythia->event[i];
+          particle.xProd(vx+particle.xProd());
+          particle.yProd(vy+particle.yProd());
+          particle.zProd(vz+particle.zProd());
+          if(particle.status() > 0) {
+            if(particle.isVisible()) {
+              if(particle.pT() > 0.5) {
+                geawis::appendUntaggedPileup(pythia.event, particle);
+              }
+            }
+          }
+        }
+        puEvent++;
       }
     }
 
     // Ultra fast simulation of detector effects
     if(!ufs.run(pythia.event, rndmPtr))
-      {
-	cerr << "Ultra fast simulation failed - aborting" << endl;
-	exit(2);
-      }
+    {
+      cerr << "Ultra fast simulation failed - aborting" << endl;
+      exit(2);
+    }
 
     // Event Analysis
     eventAnalysis.processEvent(pythia.event, ufs);
@@ -165,7 +169,7 @@ int main(int argc, char **argv) {
     // Heartbeat
     if(!(iEvent % nShow)) cout << "Processed event " << iEvent << endl;
     iEvent++;
-    
+
   }
 
   // Save output
