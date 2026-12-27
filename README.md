@@ -64,7 +64,7 @@ cd geawis
 
 In this step we run C simulation using Vitis 2025.2. Compiling requires access to datatypes.h, which is in CMSSW area. If you are working on a machine with /cvmfs it should work fine. Load the local CMS and Vitis environment, then invoke `vitis-run`. `GEAWIS_NEVENTS` sets the number of events; `GEAWIS_INPUT` optionally selects a CSV input file. Leave `GEAWIS_INPUT` unset to use random input.
 ```
-source ./setup.sh
+source setup.sh
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 vitis-run --mode hls --tcl run_csim.tcl
 ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mode hls --tcl run_csim.tcl
 ```
@@ -74,7 +74,7 @@ ALGORITHM=STATS GEAWIS_NEVENTS=1000 GEAWIS_INPUT=data/minbias.csv vitis-run --mo
 There are some unit tests setup for checking code, which you can skip. It is best to prepare them as standalone binaries and run. Here is the command for that:
 
 ```
-source ./setup.sh
+source setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o ut_algo_top_stats.exe ut_algo_top_stats.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
 ./ut_algo_top_stats.exe 10000 data/minbias.csv
@@ -100,7 +100,7 @@ You can also build the testbench itself using UNIX system compiler to prepare te
 
 To generate STATS algorithm test vector files:
 ```
-source ./setup.sh
+source setup.sh
 c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o tvgen_stats.exe tb_algo_top.cpp firmware/topx.cpp firmware/stats.cpp firmware/algo_top.cpp
 ./tvgen_stats.exe 100 data/minbias.csv hwtest/minbias
@@ -109,7 +109,7 @@ c++ -DALGORITHM=STATS -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
 To generate TAU algorithm test vector files:
 
 ```
-source ./setup.sh
+source setup.sh
 c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
   -o tvgen_tau.exe ut_algo_top.cpp firmware/topx.cpp firmware/tau.cpp firmware/algo_top.cpp
 ./tvgen_tau.exe 100 data/hllhc-z-tau.csv hwtest/hllhc-z-tau
@@ -119,7 +119,7 @@ c++ -DALGORITHM=TAU -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" \
 
 This generates the firmware RTL, which is to be used with the core framework to produce a bitfile eventually.
 ```
-source ./setup.sh
+source setup.sh
 ALGORITHM=STATS vitis-run --mode hls --tcl run_csynth.tcl
 ```
 
@@ -141,7 +141,7 @@ One needs to copy the generated RTL from step 3 to targets/xF13P/rtl/AlgoRTL/.
 One can then run
 
 ```
-source ./setup.sh
+source setup.sh
 cd targets/xF13P/
 make
 ```
@@ -163,14 +163,16 @@ This (re)generates `firmware/lgn.cpp` in full: the thresholds table, the boolean
 
 To check the generated circuit is bit-exact with the reference C model the training pipeline emits:
 ```
-source ./setup.sh
-vitis-run --mode hls --tcl run_csim_lgn.tcl
+source setup.sh
+c++ -DALGORITHM=LGN -I"$CMSSW_BASE/src" -std=c++17 -I"$XILINX_HLS/include" -o ut_lgn.exe ut_lgn.cpp lgn_stuff/LogicModelTiny_20261102-180844/circuit.c firmware/lgn.cpp
+./ut_lgn.exe
 ```
+Above run should pass if all good.
+
 To exercise the LGN path through the full `algo_top` csim, set `ALGORITHM=LGN`:
 ```
+source setup.sh
 GEAWIS_NEVENTS=1000 ALGORITHM=LGN vitis-run --mode hls --tcl run_csim.tcl
 ```
 
 `ALGORITHM=LGN` can be used with run_cosim.tcl and run_csynth.tcl as well.
-
-

@@ -21,7 +21,7 @@ extern void lgn_circuit(bool in[N_LGN_INPUTS], ap_uint<7> out[N_LGN_OUTPUTS]);
 
 // Reference implementation, compiled alongside this testbench (see
 // run_csim_lgn.tcl); not synthesized.
-extern "C" void circuit(const bool in[N_LGN_INPUTS], float out[N_LGN_OUTPUTS]);
+extern void circuit(const bool in[N_LGN_INPUTS], float out[N_LGN_OUTPUTS]);
 
 int main() {
   const float tau = 4.636809247747852f;
