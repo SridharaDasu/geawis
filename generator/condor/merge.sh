@@ -47,13 +47,15 @@ for p in "${images[@]}" "$work/plots/$sample-"{PuppiPT,PuppiEta,PuppiPhi,PuppiPI
 done
 echo "Validated $work ($((parts*events)) events)"
 exec 9>../.generation.lock
-flock -n 9 || { echo "Local batch active. Outputs retained in $work. Retry merge after it stops." >&2; exit 1; }
+flock -w 300 9 || { echo "Local batch active. Outputs retained in $work. Retry merge after it stops." >&2; exit 1; }
 mkdir -p "../$sample/plots" ../../plots
 mv "$work/$sample"{.csv,-calo.csv,.root} "../$sample/"
 mv "${images[@]}" "../$sample/plots/"
-for p in "../$sample/plots/$sample-"{PuppiPT,PuppiEta,PuppiPhi,PuppiPID}.png; do
-  cp "$p" "$work/"
-  mv "$work/${p##*/}" ../../plots/
-done
+if [[ $sample != training ]]; then
+  for p in "../$sample/plots/$sample-"{PuppiPT,PuppiEta,PuppiPhi,PuppiPID}.png; do
+    cp "$p" "$work/"
+    mv "$work/${p##*/}" ../../plots/
+  done
+fi
 rmdir "$work/plots" "$work"
 echo "DONE $sample"

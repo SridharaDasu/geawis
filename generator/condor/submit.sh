@@ -5,14 +5,25 @@ cd "$(dirname "$0")/.."
 samples=(minbias hllhc-z hllhc-z-tau ttbar)
 events=100000
 parts=15
+seed=1
+if [[ ${1:-} == --training ]]; then
+  samples=(training)
+  events=30000
+  parts=100
+  seed=1001
+  shift
+fi
 case ${1:-} in
   --prepare) ;;
   '') command -v condor_submit_dag >/dev/null ;;
-  *) echo "Usage: $0 [--prepare]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [--training] [--prepare]" >&2; exit 1 ;;
 esac
 mkdir -p ../data
 batch=$(mktemp -d ../data/.condor.XXXXXXXX)
 cp generateData.exe *.cards makePlots.cpp condor/{worker,merge}.sh "$batch/"
+if [[ ${samples[0]} == training ]]; then
+  cp minbias.cards "$batch/training.cards"
+fi
 cd "$batch"
 echo "Batch directory: $PWD"
 mkdir logs
@@ -43,7 +54,6 @@ error = logs/merge-$(sample).err
 log = logs/condor.log
 queue
 SUB
-seed=1
 for sample in "${samples[@]}"; do
   first=$seed
   parents=()

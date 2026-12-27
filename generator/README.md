@@ -100,6 +100,17 @@ Use `./condor/submit.sh --prepare` to create the batch without submitting.
 From the printed directory, run `condor_submit_dag samples.dag` to submit.
 Check `samples.dag.dagman.out` and `logs/merge-*.out` for progress.
 
+### Minbias training sample
+
+Run `./condor/submit.sh --training` from `generator/` to generate 3,000,000
+minbias events in 100 jobs of 30,000 events each. The batch copies
+`minbias.cards` as `training.cards` and uses seeds 1001–1100, separate from
+the standard batch’s seeds 1–60. Repeating the command reuses these seeds.
+
+The merge writes `training.csv`, `training-calo.csv`, `training.root` and
+`plots/` under `data/training/`. The original minbias files and the README
+snapshots stay separate.
+
 ## Calorimeter output
 
 Each event in `<sample>-calo.csv` has 4 to 52 rows with columns
