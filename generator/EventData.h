@@ -21,6 +21,8 @@ public:
   const std::vector<TParticle>& cQuarkList() {return cQuarks;}
   const std::vector<TParticle>& photonList() {return photons;}
   const std::vector<TParticle>& electronList() {return electrons;}
+  const std::vector<TParticle>& egList() {return eg;}
+  const std::vector<TParticle>& isoEGList() {return iso_eg;}
   const std::vector<TParticle>& muonList() {return muons;}
   const std::vector<TParticle>& tauList() {return taus;}
   const std::vector<TParticle>& chargedHadronList() {return chargedHadrons;}
@@ -42,6 +44,8 @@ protected:
 
   std::vector<TParticle> photons;
   std::vector<TParticle> electrons;
+  std::vector<TParticle> eg;
+  std::vector<TParticle> iso_eg;
   std::vector<TParticle> muons;
   std::vector<TParticle> visTaus;
   std::vector<TParticle> taus;

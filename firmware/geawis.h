@@ -23,6 +23,34 @@ public:
   ParticleID pid;
 };
 
+struct CaloObjectID {
+  ap_uint<4> bits;  // HET has ID 8.
+  enum PID {
+    NONE = 0,
+    EG = 0,
+    ISOEG = 1,
+    TAU_OBJECT = 2,
+    JET = 4,
+    MET = 5,
+    MHT = 6,
+    TET = 7,
+    HET = 8
+  };
+  CaloObjectID(PID val = NONE) : bits(val) {}
+  CaloObjectID &operator=(PID val) {
+    bits = val;
+    return *this;
+  }
+};
+
+class CaloObject_T {
+public:
+  pt_t hwPt;
+  glbeta_t hwEta;
+  glbphi_t hwPhi;
+  CaloObjectID id;
+};
+
 #define STATS 1
 #define TAU 2
 #define LGN 3

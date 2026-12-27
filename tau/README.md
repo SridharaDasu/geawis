@@ -14,7 +14,7 @@ c++ -I"$XILINX_HLS/include" -I"$CMSSW_BASE/src" -I./ tb_geawis_taus_external.cpp
 ./tb_geawis_taus_external data/minbias/minbias.csv
 ./tb_geawis_taus_external data/*/*.csv
 ```
-The testbench reports each found tau, including its mother particle ID, and summarizes the number of events and taus per input file. It skips stale `*-128.csv` files; events with fewer than `NPARTICLES` rows are zero-padded.
+The testbench reports each found tau, including its mother particle ID, and summarizes the number of events and taus per input file. It skips calorimeter `*-calo.csv` files and stale `*-128.csv` files; events with fewer than `NPARTICLES` rows are zero-padded.
 
 The tau finder tests signal-cone radii 0.20, 0.15, and 0.10 around each
 charged seed and keeps the widest valid one- or three-prong hypothesis with

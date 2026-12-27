@@ -1,5 +1,7 @@
 #include "UltraFastSim.h"
 
+#include <cmath>
+
 #include "Pythia8/Event.h"
 #include "Pythia8/Analysis.h"
 
@@ -168,8 +170,10 @@ bool UltraFastSim::run(Event &event, Rndm *r) {
     }
   }
 
+  makeEG();
+  makeIsoEG();
   makeTaus();
-  // makeJets();
+  makeJets();
   makeETSums();
   sortParticlesByPt();
 
@@ -183,6 +187,8 @@ void UltraFastSim::clear() {
   cQuarks.clear();
   photons.clear();
   electrons.clear();
+  eg.clear();
+  iso_eg.clear();
   muons.clear();
   visTaus.clear();
   taus.clear();
@@ -194,6 +200,35 @@ void UltraFastSim::clear() {
   HT = 0;
   MET = TLorentzVector();
   MHT = TLorentzVector();
+}
+
+void UltraFastSim::makeEG() {
+  for (const auto* collection : {&electrons, &photons}) {
+    for (const auto& particle : *collection) {
+      if (particle.Pt() >= 5.0) eg.push_back(particle);
+    }
+  }
+}
+
+void UltraFastSim::makeIsoEG() {
+  constexpr double coneRadius = 0.5;
+  for (const auto& candidate : eg) {
+    const double eta = candidate.Eta();
+    const double phi = candidate.Phi();
+    // Each candidate appears once in the full electron or photon collection.
+    double totalIsolation = -candidate.Energy();
+    for (const auto* collection : {&chargedHadrons, &photons, &electrons, &neutralHadrons}) {
+      for (const auto& particle : *collection) {
+        const double dEta = particle.Eta() - eta;
+        const double dPhi = std::remainder(particle.Phi() - phi, 2.0 * M_PI);
+        if (dEta * dEta + dPhi * dPhi < coneRadius * coneRadius) {
+          totalIsolation += particle.Energy();
+        }
+      }
+    }
+    const double relativeTotalIsolation = totalIsolation / candidate.Pt();
+    if (relativeTotalIsolation < 0.10) iso_eg.push_back(candidate);
+  }
 }
 
 void UltraFastSim::makeJets() {

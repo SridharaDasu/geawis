@@ -34,6 +34,8 @@ private:
 
   void clear();
 
+  void makeEG();
+  void makeIsoEG();
   void makeJets();
   void makeTaus();
   void makeETSums();

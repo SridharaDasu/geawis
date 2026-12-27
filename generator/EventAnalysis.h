@@ -23,7 +23,10 @@ class EventAnalysis {
  private:
   map<string, TH1F*> histograms;
   TFile* file;
-  string fileName;
+  unsigned int evt = 0;
+  ofstream dofs;
+  ofstream caloOutput;
+  void writeCaloEvent(UltraFastSim& ufs);
 };
 
 #endif

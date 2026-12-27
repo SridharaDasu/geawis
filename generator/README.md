@@ -27,6 +27,7 @@ macro creates `plots/` beside the ROOT file and saves one PNG per histogram.
 ```text
 data/minbias/
 ├── minbias.csv
+├── minbias-calo.csv
 ├── minbias.root
 └── plots/
     ├── minbias-PuppiPT.png
@@ -50,6 +51,102 @@ Git ignores `data/`. The example images below are snapshots in the
 repository’s top-level `plots/` directory.
 
 If ROOT stalls while processing the macro in the CMS environment, open a fresh shell with standalone ROOT available, change to `generator/`, and rerun the plotting command. Set `sample` again if using the new-card example.
+
+## Regenerate all four samples
+
+After building, run these commands from `generator/`:
+
+```bash
+./run_in_background.sh
+tail -f ../data/*/*_generateData.log
+```
+
+The launcher runs minbias, hllhc-z, hllhc-z-tau and ttbar in parallel.
+It generates 1,500,000 events per sample by default. Pass a positive count
+to change it, for example `./run_in_background.sh 10000`. In a managed
+terminal that stops detached processes, use `./run_in_background.sh --wait`
+and keep the terminal open.
+
+Each worker generates fresh files in a temporary directory under its sample,
+checks the last event in both CSVs and renders the ROOT histograms with
+`/usr/bin/root`. After these checks it replaces the sample outputs and
+refreshes the four README images in the repository’s `plots/` directory.
+Check the end of each log for `DONE` or `FAILED`. A failed run leaves its
+temporary directory for inspection.
+
+## Run on HTCondor
+
+From the shared checkout on `login06.hep.wisc.edu`, use a current
+`generator/generateData.exe` built for the worker CPUs. From `generator/` run
+
+```bash
+./condor/submit.sh
+condor_q -dag
+```
+
+This submits 15 jobs of 100,000 events for each of the four samples.
+The launcher snapshots the executable, cards and scripts in a new
+`data/.condor.*` directory and prints its path. Each worker uses a distinct
+run number (1–60) and transfers its output back to that directory.
+DAGMan retries failed generation jobs up to twice.
+
+A merge job runs on the submit host once all 15 jobs for its sample
+succeed. It renumbers both CSVs, merges ROOT histograms with `hadd`,
+regenerates the plots and updates the README images. Only one merge runs
+at a time. Avoid running the local launcher concurrently because its
+lock prevents publication. Per-job files remain in the batch directory.
+
+Use `./condor/submit.sh --prepare` to create the batch without submitting.
+From the printed directory, run `condor_submit_dag samples.dag` to submit.
+Check `samples.dag.dagman.out` and `logs/merge-*.out` for progress.
+
+## Calorimeter output
+
+Each event in `<sample>-calo.csv` has 4 to 52 rows with columns
+`iEvent, iObject, pt, eta, phi, id`. Event numbers match the PUPPI CSV.
+
+| Object slots | Collection | Hardware ID |
+| --- | --- | --- |
+| 0–11 | EG | 0 |
+| 12–23 | Isolated EG | 1 |
+| 24–35 | Jet | 4 |
+| 36–47 | Tau | 2 |
+| 48 | MET | 5 |
+| 49 | MHT | 6 |
+| 50 | ET | 7 (TET) |
+| 51 | HT | 8 (HET) |
+
+Each of the first four groups stores up to 12 objects in descending pT
+order. The CSV omits unused slots and preserves the original `iObject`
+numbers. To reconstruct a full event, initialize 52 slots to zero and
+fill the slots listed for that event. ID 0 is a valid EG. All four sums
+are always written, even when zero.
+
+The 4-bit ID preserves HET. The 14-bit unsigned
+pT field is written in GeV with 0.25 GeV steps. Eta and phi are signed
+12-bit and 11-bit hardware coordinates. All sums use zero eta. Scalar
+ET and HT also use zero phi.
+
+The ROOT file includes PT, Eta and Phi histograms for EG, IsoEG, Jet and
+Tau, plus PT and Phi for each sum. They use the quantized values in the
+CSV.
+
+## FastJet reconstruction
+
+UltraFastSim clusters reconstructed photons, electrons and hadrons with
+anti-kT (R = 0.5). It keeps jets with transverse momentum of at least
+15 GeV in descending order for the HT and MHT calculations. The particle
+CSV format is unchanged.
+
+Run `make test-fastjet` from `generator/` to check clustering, jet ordering,
+energy sums and the reset between events.
+
+On CPUs without fused multiply-add (FMA), the default FastJet library
+from CMSSW 15.1.2 can abort with an illegal instruction. The Makefile
+selects a compatible FastJet 3.4.1 build from CVMFS on these hosts.
+Rebuild on the machine where you will run the generator. To specify a
+local installation, use `make -B FASTJET=/path/to/fastjet` with the
+directory containing `bin/fastjet-config`.
 
 ## Tau ancestry checks
 
@@ -93,25 +190,13 @@ You can use minbias data to learn about the backgrounds. Hopefully, the
 anomaly detection algorithm can be used to distinguish the backgrounds from
 any type of signal.
 
-Histograms from ../data/ttbar/ttbar.root, ../data/hllhc-z/hllhc-z.root and ../data/minbias/minbias.root:
+## PUPPI histograms
 
-<p align="center">
-    <img src="../plots/ttbar-PuppiPT.png" width="30%">
-    <img src="../plots/hllhc-z-PuppiPT.png" width="30%">
-    <img src="../plots/minbias-PuppiPT.png" width="30%">
-</p>
-<p align="center">
-    <img src="../plots/ttbar-PuppiEta.png" width="30%">
-    <img src="../plots/hllhc-z-PuppiEta.png" width="30%">
-    <img src="../plots/minbias-PuppiEta.png" width="30%">
-</p>
-<p align="center">
-    <img src="../plots/ttbar-PuppiPhi.png" width="30%">
-    <img src="../plots/hllhc-z-PuppiPhi.png" width="30%">
-    <img src="../plots/minbias-PuppiPhi.png" width="30%">
-</p>
-<p align="center">
-    <img src="../plots/ttbar-PuppiPID.png" width="30%">
-    <img src="../plots/hllhc-z-PuppiPID.png" width="30%">
-    <img src="../plots/minbias-PuppiPID.png" width="30%">
-</p>
+Each column shows the latest published sample. Rows show pT, eta, phi and particle ID.
+
+| ttbar | hllhc-z | hllhc-z-tau | minbias |
+| --- | --- | --- | --- |
+| ![ttbar PuppiPT](../plots/ttbar-PuppiPT.png) | ![hllhc-z PuppiPT](../plots/hllhc-z-PuppiPT.png) | ![hllhc-z-tau PuppiPT](../plots/hllhc-z-tau-PuppiPT.png) | ![minbias PuppiPT](../plots/minbias-PuppiPT.png) |
+| ![ttbar PuppiEta](../plots/ttbar-PuppiEta.png) | ![hllhc-z PuppiEta](../plots/hllhc-z-PuppiEta.png) | ![hllhc-z-tau PuppiEta](../plots/hllhc-z-tau-PuppiEta.png) | ![minbias PuppiEta](../plots/minbias-PuppiEta.png) |
+| ![ttbar PuppiPhi](../plots/ttbar-PuppiPhi.png) | ![hllhc-z PuppiPhi](../plots/hllhc-z-PuppiPhi.png) | ![hllhc-z-tau PuppiPhi](../plots/hllhc-z-tau-PuppiPhi.png) | ![minbias PuppiPhi](../plots/minbias-PuppiPhi.png) |
+| ![ttbar PuppiPID](../plots/ttbar-PuppiPID.png) | ![hllhc-z PuppiPID](../plots/hllhc-z-PuppiPID.png) | ![hllhc-z-tau PuppiPID](../plots/hllhc-z-tau-PuppiPID.png) | ![minbias PuppiPID](../plots/minbias-PuppiPID.png) |

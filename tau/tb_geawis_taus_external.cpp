@@ -229,9 +229,10 @@ bool processFile(const char *fileName) {
   return true;
 }
 
-bool isStale128File(const char *fileName) {
+bool isNonPuppiFile(const char *fileName) {
   const std::string path(fileName);
-  return path.size() >= 8 && path.compare(path.size() - 8, 8, "-128.csv") == 0;
+  return (path.size() >= 8 && path.compare(path.size() - 8, 8, "-128.csv") == 0) ||
+         (path.size() >= 9 && path.compare(path.size() - 9, 9, "-calo.csv") == 0);
 }
 
 }  // namespace
@@ -243,8 +244,8 @@ int main(int argc, char **argv) {
   }
 
   for (int i = 1; i < argc; ++i) {
-    if (isStale128File(argv[i])) {
-      std::cerr << "Skipping stale input file " << argv[i] << '\n';
+    if (isNonPuppiFile(argv[i])) {
+      std::cerr << "Skipping non-PUPPI or stale input file " << argv[i] << '\n';
       continue;
     }
     if (!processFile(argv[i])) return 1;
