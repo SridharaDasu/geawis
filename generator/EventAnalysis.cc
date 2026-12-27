@@ -18,7 +18,7 @@ using namespace Pythia8;
 
 #include "UltraFastSim.h"
 
-#include "geawis/firmware/data.h"
+#include "geawis/firmware/geawis.h"
 
 #include "DataFormats/L1TParticleFlow/interface/datatypes.h"
 using namespace l1ct;
@@ -86,8 +86,8 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
     puppi.hwEta = 0;
     puppi.hwPhi = 0;
     puppi.pid = l1ct::ParticleID::PID::NONE;
-    puppi.reliso = 0;
-    puppi.motherid = 0;
+    const int reliso = 0;
+    int motherid = 0;
     if (i < ufs.particleList().size()) {
       TParticle particle(ufs.particleList()[i]);
       double pt = particle.Pt();
@@ -100,7 +100,7 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
       puppi.hwPt = l1ct::Scales::makePtFromFloat(pt);
       puppi.hwEta = l1ct::Scales::makeGlbEta(eta);
       puppi.hwPhi = l1ct::Scales::makeGlbPhi(phi);
-      puppi.motherid = particle.GetSecondMother();
+      motherid = particle.GetSecondMother();
       if (particle.GetPdgCode() == 11) {
         puppi.pid = l1ct::ParticleID::PID::ELEMINUS;
       }
@@ -133,14 +133,14 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
       << puppi.hwEta << ", "
       << puppi.hwPhi << ", "
       << puppi.pid.bits << ", "
-      << puppi.reliso << ", "
-      << puppi.motherid << endl;
+      << reliso << ", "
+      << motherid << endl;
     histograms["PuppiPt"]->Fill(puppi.hwPt);
     histograms["PuppiEta"]->Fill(puppi.hwEta);
     histograms["PuppiPhi"]->Fill(puppi.hwPhi);
     histograms["PuppiPID"]->Fill(puppi.pid.bits);
-    histograms["PuppiRelIso"]->Fill(puppi.reliso);
-    histograms["PuppiMotherId"]->Fill(puppi.motherid);
+    histograms["PuppiRelIso"]->Fill(reliso);
+    histograms["PuppiMotherId"]->Fill(motherid);
   }
 
 }

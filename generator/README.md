@@ -1,35 +1,55 @@
 # Pythia8 and UltraFastSim based puppi candidate data generator
 
-## Build instructions
-The main program to use is generateData.exe. You can build it using the following commands, run from the repository root:
-```
+## Build the generator
+
+Start at the repository root and stay in `generator/` for the remaining commands.
+
+```bash
 source setup.sh
 cd generator
 make
 ```
 
-## Input setup examples
+## Generate events and plots
 
-Keep versioned `.cards` files in `generator/`. Git ignores generated files in `data/`. The example images below are snapshots in `plots/` at the repository root.
+Keep Pythia8 cards in `generator/`. For example, `minbias.cards` and
+`hllhc-z.cards` simulate proton-proton collisions at 13.6 TeV.
 
-The minbias.cards and hllhc-z.cards are setup to simulate proton-proton
-collisions at 13.6 TeV. These are Pythia8 data cards. You can generate
-other types of signal events with the program as long as Pythia8
-understands those files.
-
-One can make minbias events with minbias.cards:
-
-```
+```bash
 ./generateData.exe minbias.cards
+root -b -l -q 'makePlots.cpp("../data/minbias/minbias.root")'
 ```
 
-One can make plots using:
+The generator creates `../data/minbias/` automatically and writes the CSV
+(144 PUPPI candidates per event) and ROOT histograms there. The plotting
+macro creates `plots/` beside the ROOT file and saves one PNG per histogram.
 
-```
-root -b -l makePlots.cpp\(\"../data/minbias/minbias.root\"\)
+```text
+data/minbias/
+├── minbias.csv
+├── minbias.root
+└── plots/
+    ├── minbias-PuppiPT.png
+    └── ...
 ```
 
-For `<tag>.cards`, the generator writes `<tag>.csv` (144 puppi candidates per event) and `<tag>.root` (histograms) in `../data/<tag>/`. The plotting macro saves PNGs in the sample’s `plots/` subdirectory.
+### Use a new cards file
+
+Save the new file in `generator/` and set `sample` to its name without
+`.cards`. For example, to run `my-sample.cards`:
+
+```bash
+sample=my-sample
+./generateData.exe "${sample}.cards" &&
+  root -b -l -q "makePlots.cpp(\"../data/${sample}/${sample}.root\")"
+```
+
+The generator creates `data/` if needed. The macro creates the sample’s `plots/` directory.
+Reusing a sample name overwrites its CSV, ROOT file, and matching PNGs.
+Git ignores `data/`. The example images below are snapshots in the
+repository’s top-level `plots/` directory.
+
+If ROOT stalls while processing the macro in the CMS environment, open a fresh shell with standalone ROOT available, change to `generator/`, and rerun the plotting command. Set `sample` again if using the new-card example.
 
 ## Tau ancestry checks
 
