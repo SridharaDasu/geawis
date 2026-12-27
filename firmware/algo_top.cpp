@@ -58,6 +58,13 @@ void processOutputLinks(Tau_T &tau, ap_uint<64> &link_out) {
   packed.range(56, 44) = tau.totalIso;
   link_out = packed;
 }
+#elif ALGORITHM == LGN
+void processOutputLinks(ap_uint<2> lgn_class, ap_uint<64> &link_out) {
+#pragma HLS PIPELINE II=1
+  ap_uint<64> packed = 0;
+  packed.range(1, 0) = lgn_class;
+  link_out = packed;
+}
 #else
 void processOutputLinks(Stats &stats, ap_uint<64> &link_out) {
 #pragma HLS PIPELINE II=1
@@ -77,6 +84,7 @@ void algo_top(ap_uint<64> link_in[N_INPUT_LINKS], ap_uint<64> link_out[N_OUTPUT_
 #pragma HLS INTERFACE ap_ctrl_hs port=return
 
   Particle_T in_particles[NPARTICLES];
+
   static ap_uint<6> clock_tick = 0;
   static ap_uint<2> tm18_counter = 0;
 
@@ -96,6 +104,15 @@ void algo_top(ap_uint<64> link_in[N_INPUT_LINKS], ap_uint<64> link_out[N_OUTPUT_
   }
   if (clock_tick <= NTAUS) { // Return the previous event's results on the first NTAUS ticks.
     processOutputLinks(taus[clock_tick - 1], link_out[0]);
+  }
+  else {
+    link_out[0] = 0;
+  }
+#elif ALGORITHM == LGN
+  if (clock_tick == N_INP_CANDIDATES) { // Processes data only when all input candidates are available and returns results on the first output link
+    ap_uint<2> lgn_class;
+    lgn_classify(in_particles, lgn_class);
+    processOutputLinks(lgn_class, link_out[0]);
   }
   else {
     link_out[0] = 0;

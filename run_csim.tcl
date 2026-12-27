@@ -41,9 +41,10 @@ add_files -tb tb_algo_top.cpp -cflags "${cflags}"
 add_files firmware/algo_top.cpp -cflags "${cflags}"
 add_files firmware/topx.cpp -cflags "${cflags}"
 
-
 if {$ALGORITHM eq "TAU"} {
     add_files firmware/tau.cpp -cflags "${cflags}"
+} elseif {$ALGORITHM eq "LGN"} {
+    add_files firmware/lgn.cpp -cflags "${cflags}"
 } else {
     add_files firmware/stats.cpp -cflags "${cflags}"
 }
