@@ -13,7 +13,7 @@ typedef ap_ufixed<34, 32, AP_TRN, AP_SAT> pt4_t;
 #include "algo_top.h"
 #include "topx.h"
 
-#define NPARTICLES (N_ACTIVE_INPUT_LINKS * N_OUT_CANDIDATES)
+#define NPARTICLES (N_ACTIVE_PUPPI_INPUT_LINKS * N_OUT_CANDIDATES)
 
 class Particle_T {
 public:
@@ -23,32 +23,39 @@ public:
   ParticleID pid;
 };
 
-struct CaloObjectID {
-  ap_uint<4> bits;  // HET has ID 8.
+#define NEG 12
+#define NISOEG 12
+#define NJETS 12
+#define NTAUS 12
+#define NSUMS 4
+#define NCALOBJECTS (NEG + NISOEG + NJETS + NTAUS + NSUMS)
+
+struct CalObjectID {
+  ap_uint<4> bits;
   enum PID {
     NONE = 0,
-    EG = 0,
-    ISOEG = 1,
+    EG_OBJECT = 0,
+    ISOEG_OBJECT = 1,
     TAU_OBJECT = 2,
-    JET = 4,
-    MET = 5,
-    MHT = 6,
-    TET = 7,
-    HET = 8
+    JET_OBJECT = 4,
+    MET_OBJECT = 5,
+    MHT_OBJECT = 6,
+    ET_OBJECT = 7,
+    HT_OBJECT = 8
   };
-  CaloObjectID(PID val = NONE) : bits(val) {}
-  CaloObjectID &operator=(PID val) {
+  CalObjectID(PID val = NONE) : bits(val) {}
+  CalObjectID &operator=(PID val) {
     bits = val;
     return *this;
   }
 };
 
-class CaloObject_T {
+class CalObject_T {
 public:
   pt_t hwPt;
   glbeta_t hwEta;
   glbphi_t hwPhi;
-  CaloObjectID id;
+  CalObjectID id;
 };
 
 #define STATS 1

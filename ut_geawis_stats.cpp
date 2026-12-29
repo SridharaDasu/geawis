@@ -7,6 +7,8 @@
 #include <string>
 
 #include "firmware/stats.h"
+#include "event_csv.h"
+#include "random_gcts.h"
 
 #ifndef NEVENTS
 #define NEVENTS 1000
@@ -30,31 +32,6 @@ void getRandomParticles(Particle_T *particles) {
     particles[i].pid.bits = distrib3(gen);
   }
   
-}
-
-void getDataFromFile(const char *fileName, Particle_T *particles) {
-  static bool first = true;
-  static std::ifstream difs;
-  if (first) {
-    difs.open(fileName);
-    if (!difs.is_open()) {
-      std::cerr << "Failed to open " << fileName << std::endl;
-      exit(1);
-    }
-    first = false;
-  }
-  unsigned int ievent, iparticle;
-  char comma;
-  for(unsigned int i = 0; i < NPARTICLES; i++) {
-    difs
-      >> ievent >> comma
-      >> iparticle >> comma
-      >> particles[i].hwPt >> comma
-      >> particles[i].hwEta >> comma
-      >> particles[i].hwPhi >> comma
-      >> particles[i].pid.bits;
-    difs.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-  }
 }
 
 int main(int argc, char **argv) {
@@ -88,10 +65,26 @@ int main(int argc, char **argv) {
     std::cout << "\n" << "Event " << iEvent << " Start" << std::endl;
 
     Particle_T particles[NPARTICLES];
+    CalObject_T calobjects[N_INP_CANDIDATES] = {};
+    ap_uint<64> gcts[N_INP_CANDIDATES];
+    GctsCounts counts = {};
     if (fileInput) {
-      getDataFromFile(fileName, particles);
+      try {
+        static EventCsv input(fileName);
+        input.read(particles, gcts);
+      } catch (const std::exception &e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
+      }
     } else {
       getRandomParticles(particles);
+      counts = randomGcts(gen, gcts);
+    }
+    for (int i = 0; i < N_INP_CANDIDATES; ++i) {
+      calobjects[i].hwPt.range() = gcts[i].range(13, 0);
+      calobjects[i].hwEta = gcts[i].range(23, 14);
+      calobjects[i].hwPhi = gcts[i].range(33, 24);
+      calobjects[i].id.bits = gcts[i].range(37, 34);
     }
 
     Stats lcl_stats;
@@ -113,7 +106,13 @@ int main(int argc, char **argv) {
     
     // HLS Stats Calculation
     Stats hls_stats;
-    geawis_stats(particles, hls_stats);
+    geawis_stats(particles, calobjects, hls_stats);
+    std::cout << "pileup_effect = " << hls_stats.pileup_effect << std::endl;
+    if (!fileInput && (hls_stats.neg != counts.eg || hls_stats.nisoeg != counts.isoeg ||
+                       hls_stats.njet != counts.jets || hls_stats.ntau != counts.taus)) {
+      std::cerr << "Incorrect random GCTS object counts at event " << iEvent << std::endl;
+      return 1;
+    }
 
     if (lcl_stats.sum != hls_stats.sum)
       std::cerr << "Sum (lcl, hls)= " << lcl_stats.sum << "; " << hls_stats.sum << std::endl;

@@ -9,6 +9,8 @@
 
 #include "firmware/geawis.h"
 #include "firmware/topx.h"
+#include "event_csv.h"
+#include "random_gcts.h"
 #include "firmware/algo_top.h"
 
 void writeTestVectors(const ap_uint<64> link_in[N_INPUT_LINKS],
@@ -44,44 +46,19 @@ void writeTestVectors(const ap_uint<64> link_in[N_INPUT_LINKS],
   ++wordCount;
 }
 
-void getDataFromFile(const char* fileName, int event, int counter, ap_uint<64> link_in[N_INPUT_LINKS]) {
-  static std::ifstream difs;
-  static bool first = true;
-  if (first) {
-    difs.open(fileName);
-    if (!difs.is_open()) {
-      std::cerr << "Failed to open " << fileName << std::endl;
-      exit(1);
-    }
-    std::string dummy;
-    std::getline(difs, dummy);
-    first = false;
-  }
-  static ap_uint<64> full_link_data[N_ACTIVE_INPUT_LINKS][N_INP_CANDIDATES];
+void getDataFromFile(const char* fileName, int counter, ap_uint<64> link_in[N_INPUT_LINKS]) {
+  static EventCsv input(fileName);
+  static ap_uint<64> gcts[N_INP_CANDIDATES];
+  static ap_uint<64> full_link_data[N_ACTIVE_PUPPI_INPUT_LINKS][N_INP_CANDIDATES];
   static const ap_uint<6> *link_numbers = TM18_01;
-  if(counter == 0) {
-    int link_counts[N_ACTIVE_INPUT_LINKS];
-    for(int i = 0; i < N_ACTIVE_INPUT_LINKS; i++) {
-      link_counts[i] = 0;
-    }
-    for(unsigned int i = 0; i < N_ACTIVE_INPUT_LINKS * N_INP_CANDIDATES; i++) {
-      uint16_t ievent, iparticle, reliso, pid;
-      int16_t motherid;
-      float pt;
-      int ieta, iphi;
-      char comma;
-      difs
-        >> ievent >> comma
-        >> iparticle >> comma
-        >> pt >> comma
-        >> ieta >> comma
-        >> iphi >> comma
-        >> pid >> comma
-        >> reliso >> comma
-        >> motherid;
-      pt_t hwPt = pt;
-      glbeta_t hwEta = ieta;
-      glbphi_t hwPhi = iphi;
+  if (counter == 0) {
+    Particle_T particles[NPARTICLES];
+    input.read(particles, gcts);
+    int link_counts[N_ACTIVE_PUPPI_INPUT_LINKS] = {};
+    for (auto &link : full_link_data)
+      for (auto &word : link) word = 0;
+    for (const auto &particle : particles) {
+      const glbeta_t hwEta = particle.hwEta;
       // Find the link id based on hwEta
       float eta = Scales::floatEta(hwEta);
       int iActive = 0;
@@ -122,20 +99,21 @@ void getDataFromFile(const char* fileName, int event, int counter, ap_uint<64> l
         iActive = 11;
       }
       ap_int<64> coded_value = 0;
-      coded_value.range(13, 0) = hwPt.range();
+      coded_value.range(13, 0) = particle.hwPt.range();
       coded_value.range(23, 14) = hwEta;
-      coded_value.range(33, 24) = hwPhi;
-      coded_value.range(36, 34) = pid;
-      full_link_data[iActive][link_counts[iActive]] = coded_value;
-      if(link_counts[iActive] < (N_INP_CANDIDATES - 1)) link_counts[iActive]++;
+      coded_value.range(33, 24) = particle.hwPhi;
+      coded_value.range(36, 34) = particle.pid.bits;
+      if (link_counts[iActive] < N_INP_CANDIDATES)
+        full_link_data[iActive][link_counts[iActive]++] = coded_value;
     }
   }
   for (int i = 0; i < N_INPUT_LINKS; i++) {
     link_in[i] = 0;
   }
-  for (int i = 0; i < N_ACTIVE_INPUT_LINKS; i++) {
+  for (int i = 0; i < N_ACTIVE_PUPPI_INPUT_LINKS; i++) {
     link_in[link_numbers[i]] = full_link_data[i][counter];
   }
+  link_in[GCTS_LINK_INDEX] = gcts[counter];
   if (counter == N_INP_CANDIDATES - 1) {
     if(link_numbers == TM18_01) {
       link_numbers = TM18_07;
@@ -162,7 +140,6 @@ int main(int argc, char** argv) {
     ap_uint<1> use_lgn = (use_lgn_env != nullptr && std::string(use_lgn_env) == "1") ? 1 : 0;
     bool fileInput = false;
     char *fileName;
-    std::ifstream difs;
     if (argc >= 3) {
       fileInput = true;
       fileName = argv[2];
@@ -176,30 +153,33 @@ int main(int argc, char** argv) {
     // Setup random number generator
     static std::random_device rd;
     static std::mt19937 gen(rd());
-    // Select uniformly distributed generators for the relevant ranges
     // 1. Define your desired target mean and standard deviation for the final output
     double target_mean = 100.0;
     double target_sd = 10.0;
     // 2. Convert target mean and SD to the underlying log-scale parameters (mu and sigma)
     double sigma = std::sqrt(std::log(1.0 + (target_sd * target_sd) / (target_mean * target_mean)));
     double mu = std::log(target_mean) - (sigma * sigma) / 2.0;
-    static std::lognormal_distribution<double> distrib(mu, sigma); // LogNormal distribution with mean 0 and stddev 1
+    // Use native long-double math for random inputs to avoid Vitis CSim emulation of exp(double).
+    static std::lognormal_distribution<long double> distrib(mu, sigma);
     ap_uint<64> link_in[N_INPUT_LINKS] = {};
     ap_uint<64> link_out[N_OUTPUT_LINKS] = {};
     // Event loop
     for (int event = 0; event < nevents; event++) {
+      ap_uint<64> random_gcts[N_INP_CANDIDATES];
+      if (!fileInput) randomGcts(gen, random_gcts);
       // Clock tick loop - 54 clock ticks (N_INP_CANDIDATES) completes input at TM6 - Only 9 clock ticks (N_OUT_CANDIDATES) provide output (TM1)
       for (int counter = 0; counter < N_INP_CANDIDATES; counter++) {
         // Setup link data per clock tick
         for (int i = 0; i < N_INPUT_LINKS; i++) link_in[i] = 0;
         if(fileInput) {
-          getDataFromFile(fileName, event, counter, link_in);
+          getDataFromFile(fileName, counter, link_in);
         }
         else {
-          for (int i = 0; i < N_INPUT_LINKS; i++) {
-            pt_t pt = distrib(gen);
+          for (int i = 0; i < N_PUPPI_INPUT_LINKS; i++) {
+            pt_t pt = static_cast<double>(distrib(gen));
             link_in[i].range(13, 0) = pt.range();
           }
+          link_in[GCTS_LINK_INDEX] = random_gcts[counter];
         }
         for (int i = 0; i < N_OUTPUT_LINKS; i++) {
           link_out[i] = 0; // Zero the output links
@@ -225,12 +205,14 @@ int main(int argc, char** argv) {
             average.range() = link_out[i].range(13, 0);
             maximum.range() = link_out[i].range(27, 14);
             minimum.range() = link_out[i].range(41, 28);
+            const ap_uint<8> pileup_effect = link_out[i].range(63, 56);
             variance.range() = link_out[i].range(55, 42);
             std::cout << "Stats for event = " << event
                       << "; average = " << average
                       << "; max = " << maximum
                       << "; min = " << minimum
                       << "; variance = " << variance
+                      << "; pileup_effect = " << pileup_effect
                       << std::endl;
           }
 #elif ALGORITHM == TAU
@@ -270,6 +252,7 @@ int main(int argc, char** argv) {
     } // Event loop
   } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << std::endl;
+    return 1;
   }
   return 0;
 }
