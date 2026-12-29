@@ -70,7 +70,7 @@ and keep the terminal open.
 Each worker generates fresh files in a temporary directory under its sample,
 checks the last event in both CSVs and renders the ROOT histograms with
 `/usr/bin/root`. After these checks it replaces the sample outputs and
-refreshes the four README images in the repository’s `plots/` directory.
+refreshes the four PUPPI README images in the repository’s `plots/` directory.
 Check the end of each log for `DONE` or `FAILED`. A failed run leaves its
 temporary directory for inspection.
 
@@ -211,3 +211,29 @@ Each column shows the latest published sample. Rows show pT, eta, phi and partic
 | ![ttbar PuppiEta](../plots/ttbar-PuppiEta.png) | ![hllhc-z PuppiEta](../plots/hllhc-z-PuppiEta.png) | ![hllhc-z-tau PuppiEta](../plots/hllhc-z-tau-PuppiEta.png) | ![minbias PuppiEta](../plots/minbias-PuppiEta.png) |
 | ![ttbar PuppiPhi](../plots/ttbar-PuppiPhi.png) | ![hllhc-z PuppiPhi](../plots/hllhc-z-PuppiPhi.png) | ![hllhc-z-tau PuppiPhi](../plots/hllhc-z-tau-PuppiPhi.png) | ![minbias PuppiPhi](../plots/minbias-PuppiPhi.png) |
 | ![ttbar PuppiPID](../plots/ttbar-PuppiPID.png) | ![hllhc-z PuppiPID](../plots/hllhc-z-PuppiPID.png) | ![hllhc-z-tau PuppiPID](../plots/hllhc-z-tau-PuppiPID.png) | ![minbias PuppiPID](../plots/minbias-PuppiPID.png) |
+
+## Calorimeter histograms for ttbar
+
+The η and φ axes use integer hardware coordinates. Select a plot to open the full-size PNG.
+
+### Calorimeter objects
+
+| Collection | pT (GeV) | η | φ |
+| :--- | :---: | :---: | :---: |
+| **EG** | [![ttbar EG pT](../plots/ttbar-EGPT.png)](../plots/ttbar-EGPT.png) | [![ttbar EG η](../plots/ttbar-EGEta.png)](../plots/ttbar-EGEta.png) | [![ttbar EG φ](../plots/ttbar-EGPhi.png)](../plots/ttbar-EGPhi.png) |
+| **Isolated EG** | [![ttbar Isolated EG pT](../plots/ttbar-IsoEGPT.png)](../plots/ttbar-IsoEGPT.png) | [![ttbar Isolated EG η](../plots/ttbar-IsoEGEta.png)](../plots/ttbar-IsoEGEta.png) | [![ttbar Isolated EG φ](../plots/ttbar-IsoEGPhi.png)](../plots/ttbar-IsoEGPhi.png) |
+| **Jet** | [![ttbar Jet pT](../plots/ttbar-JetPT.png)](../plots/ttbar-JetPT.png) | [![ttbar Jet η](../plots/ttbar-JetEta.png)](../plots/ttbar-JetEta.png) | [![ttbar Jet φ](../plots/ttbar-JetPhi.png)](../plots/ttbar-JetPhi.png) |
+| **Tau** | [![ttbar Tau pT](../plots/ttbar-TauPT.png)](../plots/ttbar-TauPT.png) | [![ttbar Tau η](../plots/ttbar-TauEta.png)](../plots/ttbar-TauEta.png) | [![ttbar Tau φ](../plots/ttbar-TauPhi.png)](../plots/ttbar-TauPhi.png) |
+
+### Missing transverse energy and momentum
+
+| Sum | Magnitude (GeV) | φ |
+| :--- | :---: | :---: |
+| **MET** | [![ttbar MET magnitude](../plots/ttbar-METPT.png)](../plots/ttbar-METPT.png) | [![ttbar MET φ](../plots/ttbar-METPhi.png)](../plots/ttbar-METPhi.png) |
+| **MHT** | [![ttbar MHT magnitude](../plots/ttbar-MHTPT.png)](../plots/ttbar-MHTPT.png) | [![ttbar MHT φ](../plots/ttbar-MHTPhi.png)](../plots/ttbar-MHTPhi.png) |
+
+### Scalar sums
+
+| ET (GeV) | HT (GeV) |
+| :---: | :---: |
+| [![ttbar ET](../plots/ttbar-ETPT.png)](../plots/ttbar-ETPT.png) | [![ttbar HT](../plots/ttbar-HTPT.png)](../plots/ttbar-HTPT.png) |
