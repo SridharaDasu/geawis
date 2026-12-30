@@ -31,6 +31,9 @@ open_solution -reset "solution"
 set_part {xcvu13p-flga2577-2-e}
 create_clock -period 2.778 -name default
 
+# make ap_rst also reset static/initialized state (the frame counters)
+config_rtl -reset state
+
 # synthethize the algorithm
 csynth_design
 
