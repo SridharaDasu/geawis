@@ -25,7 +25,6 @@ class EventAnalysis {
   TFile* file;
   unsigned int evt = 0;
   ofstream dofs;
-  ofstream caloOutput;
   void writeCaloEvent(UltraFastSim& ufs);
 };
 

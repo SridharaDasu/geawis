@@ -20,19 +20,19 @@ run_sample() {
     exec ./generateData.exe "$1"
   ' bash "$work/cards/$sample.cards"
 
-  # Check both final slots before replacing any published output.
-  tail -n 1 "$output/$sample.csv" | grep -q "^$count, 143, "
-  tail -n 1 "$output/$sample-calo.csv" | grep -q "^$count, 51, "
+  # Check the final HT slot before replacing any published output.
+  tail -n 1 "$output/$sample.csv" | grep -q "^$count, 195, "
   env -i HOME="$HOME" PATH=/usr/bin:/bin /usr/bin/root -b -l -q \
     "makePlots.cpp(\"$output/$sample.root\")"
 
   local images=("$output/plots/$sample-"*.png)
-  [[ ${#images[@]} -ge 32 ]]
+  [[ ${#images[@]} -ge 30 ]]
   for plot in "${images[@]}" "$output/plots/$sample-"{PuppiPT,PuppiEta,PuppiPhi,PuppiPID}.png; do
     [[ -s "$plot" ]]
   done
   mkdir -p "$dest/plots" ../plots
-  mv "$output/$sample"{.csv,-calo.csv,.root} "$dest/"
+  mv "$output/$sample"{.csv,.root} "$dest/"
+  if [[ -f "$dest/$sample-calo.csv" ]]; then unlink "$dest/$sample-calo.csv"; fi
   mv "${images[@]}" "$dest/plots/"
   for plot in "$dest/plots/$sample-"{PuppiPT,PuppiEta,PuppiPhi,PuppiPID}.png; do
     cp "$plot" "$work/"

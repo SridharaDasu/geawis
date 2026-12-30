@@ -58,7 +58,7 @@ test-tau-ancestry : tb_tau_ancestry.exe
 libGEAWisData.a : libGEAWisData.a(EventAnalysis.o) libGEAWisData.a(UltraFastSim.o)
 	@echo Built $@
 
-EventAnalysis.cc : EventAnalysis.h
+EventAnalysis.cc : EventAnalysis.h ../firmware/geawis.h
 
 UltraFastSim.cc : UltraFastSim.h EventData.h
 

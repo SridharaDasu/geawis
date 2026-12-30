@@ -20,14 +20,13 @@ Keep Pythia8 cards in `generator/`. For example, `minbias.cards` and
 root -b -l -q 'makePlots.cpp("../data/minbias/minbias.root")'
 ```
 
-The generator creates `../data/minbias/` automatically and writes the CSV
-(144 PUPPI candidates per event) and ROOT histograms there. The plotting
+The generator creates `../data/minbias/` automatically and writes one [combined event CSV](#combined-event-csv)
+and ROOT histograms there. The plotting
 macro creates `plots/` beside the ROOT file and saves one PNG per histogram.
 
 ```text
 data/minbias/
 ├── minbias.csv
-├── minbias-calo.csv
 ├── minbias.root
 └── plots/
     ├── minbias-PuppiPT.png
@@ -68,7 +67,7 @@ terminal that stops detached processes, use `./run_in_background.sh --wait`
 and keep the terminal open.
 
 Each worker generates fresh files in a temporary directory under its sample,
-checks the last event in both CSVs and renders the ROOT histograms with
+checks the final HT row and renders the ROOT histograms with
 `/usr/bin/root`. After these checks it replaces the sample outputs and
 refreshes the four PUPPI README images in the repository’s `plots/` directory.
 Check the end of each log for `DONE` or `FAILED`. A failed run leaves its
@@ -84,17 +83,24 @@ From the shared checkout on `login06.hep.wisc.edu`, use a current
 condor_q -dag
 ```
 
-This submits 15 jobs of 100,000 events for each of the four samples.
+This submits 50 jobs of 30,000 events for each of the four samples.
 The launcher snapshots the executable, cards and scripts in a new
 `data/.condor.*` directory and prints its path. Each worker uses a distinct
-run number (1–60) and transfers its output back to that directory.
+run number (1–200) and transfers its output back to that directory.
 DAGMan retries failed generation jobs up to twice.
 
-A merge job runs on the submit host once all 15 jobs for its sample
-succeed. It renumbers both CSVs, merges ROOT histograms with `hadd`,
-regenerates the plots and updates the README images. Only one merge runs
-at a time. Avoid running the local launcher concurrently because its
-lock prevents publication. Per-job files remain in the batch directory.
+After all 50 jobs for a sample succeed, the merge checks the returned
+files, combines ROOT histograms with `hadd` and renders the plots. It takes
+a shared generation lock and **deletes the old sample CSV and its legacy
+calorimeter companion before writing the merged CSV** to limit peak disk use.
+During this interval the sample CSV is unavailable. The merge renumbers
+events in seed order and checks slot ordering, IDs and all four sums.
+
+After publication it removes the per-job CSVs, ROOT files and their folders.
+The DAG and logs remain. If merging fails before publication, the parts
+remain available to retry. The merge also updates the README snapshots,
+including the ttbar calorimeter plots. Avoid running the local launcher
+during a Condor batch.
 
 Use `./condor/submit.sh --prepare` to create the batch without submitting.
 From the printed directory, run `condor_submit_dag samples.dag` to submit.
@@ -105,38 +111,45 @@ Check `samples.dag.dagman.out` and `logs/merge-*.out` for progress.
 Run `./condor/submit.sh --training` from `generator/` to generate 3,000,000
 minbias events in 100 jobs of 30,000 events each. The batch copies
 `minbias.cards` as `training.cards` and uses seeds 1001–1100, separate from
-the standard batch’s seeds 1–60. Repeating the command reuses these seeds.
+the standard batch’s seeds 1–200. Repeating the command reuses these seeds.
 
-The merge writes `training.csv`, `training-calo.csv`, `training.root` and
+The merge writes `training.csv`, `training.root` and
 `plots/` under `data/training/`. The original minbias files and the README
 snapshots stay separate.
 
-## Calorimeter output
+## Combined event CSV
 
-Each event in `<sample>-calo.csv` has 4 to 52 rows with columns
-`iEvent, iObject, pt, eta, phi, id`. Event numbers match the PUPPI CSV.
+Each `<sample>.csv` contains one header and 4 to 196 rows per event.
+The header is `iEvent, iObject, pt, eta, phi, id`. Events start at 1.
+Within an event, `iObject` increases and retains the original slot even
+when preceding candidates are absent. The high bit of the four-bit ID
+distinguishes calorimeter objects from PUPPI particles.
 
-| Object slots | Collection | Hardware ID |
+| Object slots | Collection | ID |
 | --- | --- | --- |
-| 0–11 | EG | 0 |
-| 12–23 | Isolated EG | 1 |
-| 24–35 | Jet | 4 |
-| 36–47 | Tau | 2 |
-| 48 | MET | 5 |
-| 49 | MHT | 6 |
-| 50 | ET | 7 (TET) |
-| 51 | HT | 8 (HET) |
+| 0–143 | PUPPI | 0–7 |
+| 144–155 | EG | 8 |
+| 156–167 | Isolated EG | 9 |
+| 168–179 | Jet | 11 |
+| 180–191 | Tau | 10 |
+| 192 | MET | 12 |
+| 193 | MHT | 13 |
+| 194 | ET | 14 |
+| 195 | HT | 15 |
 
-Each of the first four groups stores up to 12 objects in descending pT
-order. The CSV omits unused slots and preserves the original `iObject`
-numbers. To reconstruct a full event, initialize 52 slots to zero and
-fill the slots listed for that event. ID 0 is a valid EG. All four sums
-are always written, even when zero.
+The generator skips candidates with zero quantized pT. It always writes
+all four sums, even when zero, so HT ends every event. ID 0 is a valid
+neutral hadron. Each calorimeter collection holds up to 12 candidates
+in descending pT order.
 
-The 4-bit ID preserves HET. The 14-bit unsigned
-pT field is written in GeV with 0.25 GeV steps. Eta and phi are signed
-12-bit and 11-bit hardware coordinates. All sums use zero eta. Scalar
-ET and HT also use zero phi.
+To reconstruct an event, clear all 144 particle slots and 54 GCTS words.
+Place PUPPI particles at `iObject` and GCTS words at `iObject - 144`.
+The final two GCTS ticks remain zero. See [the shared reader](../event_csv.h).
+Readers of the former two-file format must switch to the combined schema.
+
+The 14-bit unsigned pT field uses GeV in 0.25 GeV steps. Eta and phi are
+signed 12-bit and 11-bit hardware coordinates. All sums use zero eta.
+Scalar ET and HT also use zero phi.
 
 The ROOT file includes PT, Eta and Phi histograms for EG, IsoEG, Jet and
 Tau, plus PT and Phi for each sum. They use the quantized values in the
@@ -169,12 +182,9 @@ with both parent indices cleared because those indices refer to a different
 event. Pileup tau decays are intentionally not tagged as hard-process taus.
 Pythia mother-history queries must precede this conversion.
 
-`UltraFastSim` copies the tag into ROOT's second-mother field, preserves it
-through smearing and sorting, and `EventAnalysis` writes it to CSV `motherid`.
-The tag identifies an ancestor species/sign, not a unique generated tau when
-an event contains additional tau pairs. Existing CSVs retain the old mixed
-encoding: even `motherid = 15` can be a background mother index. Regenerate
-them before using these tags as truth labels or quoting recovery efficiencies.
+`UltraFastSim` preserves the tag through smearing and sorting for the
+generator's ancestry test. The combined CSV omits ancestry and relative
+isolation fields.
 
 To check the entire path against the original, unmodified Pythia mother graph:
 

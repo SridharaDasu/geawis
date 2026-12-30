@@ -29,8 +29,8 @@ using namespace l1ct;
 namespace {
 constexpr int objectsPerType = 12;
 
-CaloObject_T makeCalo(CaloObjectID::PID id, double pt, double eta, double phi) {
-  CaloObject_T obj;
+CalObject_T makeCalo(CalObjectID::PID id, double pt, double eta, double phi) {
+  CalObject_T obj;
   obj.id = id;
   obj.hwPt = Scales::makePtFromFloat(pt);
   // Clamp before converting to a signed 12-bit coordinate to prevent wraparound.
@@ -42,10 +42,9 @@ CaloObject_T makeCalo(CaloObjectID::PID id, double pt, double eta, double phi) {
 }
 
 EventAnalysis::EventAnalysis(string fileName)
-    : dofs(fileName + ".csv"), caloOutput(fileName + "-calo.csv") {
-  if (!dofs || !caloOutput) throw runtime_error("Cannot open CSV outputs for " + fileName);
-  dofs << "iEvent, iParticle, pt, eta, phi, pid, reliso, motherid" << endl;
-  caloOutput << "iEvent, iObject, pt, eta, phi, id\n";
+    : dofs(fileName + ".csv") {
+  if (!dofs) throw runtime_error("Cannot open CSV output for " + fileName);
+  dofs << "iEvent, iObject, pt, eta, phi, id\n";
   // Define histograms
   file = new TFile((fileName + ".root").c_str(), "recreate");
   histograms["NStableParticles"] = new TH1F("NStableParticles", "Number of Stable Particles", 50, 0., 10000.);
@@ -59,8 +58,6 @@ EventAnalysis::EventAnalysis(string fileName)
   histograms["PuppiEta"] = new TH1F("PuppiEta", "Eta of puppi candidates", 1024, -512., 512.); // 10-bits
   histograms["PuppiPhi"] = new TH1F("PuppiPhi", "Phi of puppi candidates", 1024, -512., 512.); // 10-bits
   histograms["PuppiPID"] = new TH1F("PuppiPID", "PID of puppi candidates", 10, 0., 10.); // 3-bits; but less than 8
-  histograms["PuppiRelIso"] = new TH1F("PuppiRelIso", "Relative isolation of puppi candidates", 100, 0., 100.);
-  histograms["PuppiMotherId"] = new TH1F("PuppiMotherId", "Mother particle ID of puppi candidates", 51, -25., 25.);
 
   auto book = [&](string name, int bins, double low, double high) {
     histograms[name] = new TH1F(name.c_str(), name.c_str(), bins, low, high);
@@ -75,17 +72,19 @@ EventAnalysis::EventAnalysis(string fileName)
 }
 
 void EventAnalysis::writeCaloEvent(UltraFastSim& ufs) {
-  int slot = 0;
-  auto save = [&](const string& type, const CaloObject_T& obj, bool hasEta) {
-    caloOutput << evt << ", " << slot++ << ", " << obj.hwPt << ", "
-               << obj.hwEta << ", " << obj.hwPhi << ", " << obj.id.bits << '\n';
+  int slot = NPARTICLES;
+  auto save = [&](const string& type, const CalObject_T& obj, bool hasEta) {
+    const int index = slot++;
+    if (hasEta && obj.hwPt == 0) return;
+    dofs << evt << ", " << index << ", " << obj.hwPt << ", "
+         << obj.hwEta << ", " << obj.hwPhi << ", " << obj.id.bits << '\n';
     histograms.at(type + "PT")->Fill(obj.hwPt.to_double());
     histograms.at(type + "Phi")->Fill(obj.hwPhi.to_int());
     if (hasEta) histograms.at(type + "Eta")->Fill(obj.hwEta.to_int());
   };
 
   // Rank before quantization and keep the simulation collections intact.
-  auto saveLeading = [&](const string& type, CaloObjectID::PID id, const auto& candidates) {
+  auto saveLeading = [&](const string& type, CalObjectID::PID id, const auto& candidates) {
     vector<size_t> order;
     for (size_t i = 0; i < candidates.size(); ++i) order.push_back(i);
     stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
@@ -99,23 +98,22 @@ void EventAnalysis::writeCaloEvent(UltraFastSim& ufs) {
     // Keep fixed hardware slot numbers without writing padding rows.
     slot = nextGroup;
   };
-  saveLeading("EG", CaloObjectID::EG, ufs.egList());
-  saveLeading("IsoEG", CaloObjectID::ISOEG, ufs.isoEGList());
-  saveLeading("Jet", CaloObjectID::JET, ufs.jetList());
-  saveLeading("Tau", CaloObjectID::TAU_OBJECT, ufs.tauList());
+  saveLeading("EG", CalObjectID::EG_OBJECT, ufs.egList());
+  saveLeading("IsoEG", CalObjectID::ISOEG_OBJECT, ufs.isoEGList());
+  saveLeading("Jet", CalObjectID::JET_OBJECT, ufs.jetList());
+  saveLeading("Tau", CalObjectID::TAU_OBJECT, ufs.tauList());
 
   const auto& met = ufs.getMET();
   const auto& mht = ufs.getMHT();
-  save("MET", makeCalo(CaloObjectID::MET, met.Pt(), 0., met.Phi()), false);
-  save("MHT", makeCalo(CaloObjectID::MHT, mht.Pt(), 0., mht.Phi()), false);
+  save("MET", makeCalo(CalObjectID::MET_OBJECT, met.Pt(), 0., met.Phi()), false);
+  save("MHT", makeCalo(CalObjectID::MHT_OBJECT, mht.Pt(), 0., mht.Phi()), false);
   // Scalar sums have no direction.
-  save("ET", makeCalo(CaloObjectID::TET, ufs.getET(), 0., 0.), false);
-  save("HT", makeCalo(CaloObjectID::HET, ufs.getHT(), 0., 0.), false);
+  save("ET", makeCalo(CalObjectID::ET_OBJECT, ufs.getET(), 0., 0.), false);
+  save("HT", makeCalo(CalObjectID::HT_OBJECT, ufs.getHT(), 0., 0.), false);
 }
 
 void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
   evt++;
-  writeCaloEvent(ufs);
 
   // Process the generator level event
 
@@ -143,74 +141,62 @@ void EventAnalysis::processEvent(Event& event, UltraFastSim &ufs) {
 
   // Process the reconstructed event
 
-  for(unsigned int i = 0; i < NPARTICLES; i++) {
+  for (size_t i = 0; i < NPARTICLES && i < ufs.particleList().size(); ++i) {
     Particle_T puppi;
-    puppi.hwPt = 0;
-    puppi.hwEta = 0;
-    puppi.hwPhi = 0;
-    puppi.pid = l1ct::ParticleID::PID::NONE;
-    const int reliso = 0;
-    int motherid = 0;
-    if (i < ufs.particleList().size()) {
-      TParticle particle(ufs.particleList()[i]);
-      double pt = particle.Pt();
-      double eta = particle.Eta();
-      double phi = particle.Phi();
-      if (phi > M_PI) phi -= 2.0 * M_PI;
-      histograms["RecoParticleET"]->Fill(pt);
-      histograms["RecoParticleEta"]->Fill(eta);
-      histograms["RecoParticlePhi"]->Fill(phi);
-      puppi.hwPt = l1ct::Scales::makePtFromFloat(pt);
-      puppi.hwEta = l1ct::Scales::makeGlbEta(eta);
-      puppi.hwPhi = l1ct::Scales::makeGlbPhi(phi);
-      motherid = particle.GetSecondMother();
-      if (particle.GetPdgCode() == 11) {
-        puppi.pid = l1ct::ParticleID::PID::ELEMINUS;
-      }
-      else if (particle.GetPdgCode() == -11) {
-        puppi.pid = l1ct::ParticleID::PID::ELEPLUS;
-      }
-      else if (particle.GetPdgCode() == 13) {
-        puppi.pid = l1ct::ParticleID::PID::MUMINUS;
-      }
-      else if (particle.GetPdgCode() == -13) {
-        puppi.pid = l1ct::ParticleID::PID::MUPLUS;
-      }
-      else if (particle.GetPdgCode() == 22) {
-        puppi.pid = l1ct::ParticleID::PID::PHOTON;
-      }
-      else if (particle.GetPdgCode() == 211 || particle.GetPdgCode() == 321 || particle.GetPdgCode() == 2212) {
-        puppi.pid = l1ct::ParticleID::PID::HADPLUS;
-      }
-      else if (particle.GetPdgCode() == -211 || particle.GetPdgCode() == -321 || particle.GetPdgCode() == -2212) {
-        puppi.pid = l1ct::ParticleID::PID::HADMINUS;
-      }
-      else {
-        puppi.pid = l1ct::ParticleID::PID::HADZERO;
-      }
+    TParticle particle(ufs.particleList()[i]);
+    double pt = particle.Pt();
+    double eta = particle.Eta();
+    double phi = particle.Phi();
+    if (phi > M_PI) phi -= 2.0 * M_PI;
+    histograms["RecoParticleET"]->Fill(pt);
+    histograms["RecoParticleEta"]->Fill(eta);
+    histograms["RecoParticlePhi"]->Fill(phi);
+    puppi.hwPt = l1ct::Scales::makePtFromFloat(pt);
+    puppi.hwEta = l1ct::Scales::makeGlbEta(eta);
+    puppi.hwPhi = l1ct::Scales::makeGlbPhi(phi);
+    if (particle.GetPdgCode() == 11) {
+      puppi.pid = l1ct::ParticleID::PID::ELEMINUS;
     }
+    else if (particle.GetPdgCode() == -11) {
+      puppi.pid = l1ct::ParticleID::PID::ELEPLUS;
+    }
+    else if (particle.GetPdgCode() == 13) {
+      puppi.pid = l1ct::ParticleID::PID::MUMINUS;
+    }
+    else if (particle.GetPdgCode() == -13) {
+      puppi.pid = l1ct::ParticleID::PID::MUPLUS;
+    }
+    else if (particle.GetPdgCode() == 22) {
+      puppi.pid = l1ct::ParticleID::PID::PHOTON;
+    }
+    else if (particle.GetPdgCode() == 211 || particle.GetPdgCode() == 321 || particle.GetPdgCode() == 2212) {
+      puppi.pid = l1ct::ParticleID::PID::HADPLUS;
+    }
+    else if (particle.GetPdgCode() == -211 || particle.GetPdgCode() == -321 || particle.GetPdgCode() == -2212) {
+      puppi.pid = l1ct::ParticleID::PID::HADMINUS;
+    }
+    else {
+      puppi.pid = l1ct::ParticleID::PID::HADZERO;
+    }
+    if (puppi.hwPt == 0) continue;
     dofs
       << evt << ", "
       << i << ", "
       << puppi.hwPt << ", "
       << puppi.hwEta << ", "
       << puppi.hwPhi << ", "
-      << puppi.pid.bits << ", "
-      << reliso << ", "
-      << motherid << endl;
+      << puppi.pid.bits << '\n';
     histograms["PuppiPt"]->Fill(puppi.hwPt);
     histograms["PuppiEta"]->Fill(puppi.hwEta);
     histograms["PuppiPhi"]->Fill(puppi.hwPhi);
     histograms["PuppiPID"]->Fill(puppi.pid.bits);
-    histograms["PuppiRelIso"]->Fill(reliso);
-    histograms["PuppiMotherId"]->Fill(motherid);
   }
-
+  writeCaloEvent(ufs);
 }
 
 void EventAnalysis::finalize() {
   dofs.close();
-  caloOutput.close();
+  if (!dofs) throw runtime_error("Failed to write event CSV");
   file->cd();
   file->Write();
   file->Close();

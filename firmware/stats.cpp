@@ -63,7 +63,7 @@ void geawis_stats(Particle_T in_particles[NPARTICLES], CalObject_T in_calobjects
   pt_t ET = 0, HT = 0;
   for(int i = 0; i < NCALOBJECTS; ++i) {
     #pragma HLS unroll
-    // Empty GCTS slots are zero words, which share the EG object ID.
+    // Default-constructed objects use NONE, which shares the EG ID.
     if (in_calobjects[i].id.bits == CalObjectID::EG_OBJECT && in_calobjects[i].hwPt == 0) continue;
     if (in_calobjects[i].id.bits == CalObjectID::EG_OBJECT) {
       stats.neg++;

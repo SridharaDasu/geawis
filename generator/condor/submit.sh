@@ -3,12 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 samples=(minbias hllhc-z hllhc-z-tau ttbar)
-events=100000
-parts=15
+events=30000
+parts=50
 seed=1
 if [[ ${1:-} == --training ]]; then
   samples=(training)
-  events=30000
   parts=100
   seed=1001
   shift

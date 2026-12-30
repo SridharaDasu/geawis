@@ -26,22 +26,22 @@ public:
 #define NEG 12
 #define NISOEG 12
 #define NJETS 12
-#define NTAUS 12
+#define NCALTAUS 12
 #define NSUMS 4
-#define NCALOBJECTS (NEG + NISOEG + NJETS + NTAUS + NSUMS)
+#define NCALOBJECTS (NEG + NISOEG + NJETS + NCALTAUS + NSUMS)
 
 struct CalObjectID {
   ap_uint<4> bits;
   enum PID {
-    NONE = 0,
-    EG_OBJECT = 0,
-    ISOEG_OBJECT = 1,
-    TAU_OBJECT = 2,
-    JET_OBJECT = 4,
-    MET_OBJECT = 5,
-    MHT_OBJECT = 6,
-    ET_OBJECT = 7,
-    HT_OBJECT = 8
+    NONE = 8,
+    EG_OBJECT = 8,
+    ISOEG_OBJECT = 9,
+    TAU_OBJECT = 10,
+    JET_OBJECT = 11,
+    MET_OBJECT = 12,
+    MHT_OBJECT = 13,
+    ET_OBJECT = 14,
+    HT_OBJECT = 15
   };
   CalObjectID(PID val = NONE) : bits(val) {}
   CalObjectID &operator=(PID val) {

@@ -13,7 +13,6 @@ mv "$sample.cards" cards/
 chmod +x generateData.exe
 ./generateData.exe "cards/$sample.cards" "$seed"
 out="data/$sample"
-tail -1 "$out/$sample.csv" | grep -q "^$3, 143, "
-tail -1 "$out/$sample-calo.csv" | grep -q "^$3, 51, "
+tail -1 "$out/$sample.csv" | grep -q "^$3, 195, "
 test -s "$out/$sample.root"
 mv "$out" "$sample-$seed"

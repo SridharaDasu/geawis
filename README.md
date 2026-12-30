@@ -153,7 +153,7 @@ The bitfile generation could take several hours.
 
 This setup can run a trained **logic gate network (LGN)** classifier by using ALGORITHM=LGN.
 
-Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). That project consumes the same 144-puppi-candidate CSVs this repo's [`generator/generateData.exe`](generator/README.md) produces, and hands back a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
+Model training and compilation (PyTorch -> differentiable logic gate network -> a boolean circuit) happens entirely outside this repo, in [ligerlac/ctl2-lgn](https://github.com/ligerlac/ctl2-lgn). For training, select slots 0–143 from the [combined event CSV](generator/README.md#combined-event-csv) and zero-fill missing slots before passing the 144 PUPPI candidates to the external project. It returns a `circuit.json` (gate-level DAG) + `thresholds.csv` (per-feature thermometer-encoding thresholds) directory, e.g. `lgn_stuff/LogicModelTiny_20261102-180844/`.
 
 Turning that handoff into firmware is a single codegen step:
 ```

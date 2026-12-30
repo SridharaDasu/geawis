@@ -14,7 +14,7 @@ from pathlib import Path
 TAU_LINE = re.compile(
     r"^(?P<file>\S+\.csv) event=(?P<event>\d+) "
     r"pt=(?P<pt>[-+0-9.eE]+) eta=(?P<eta>-?\d+) phi=(?P<phi>-?\d+) "
-    r"motherid=(?P<motherid>-?\d+) "
+    r"(?:motherid=-?\d+ )?"
     r"charge=(?P<charge>-?\d+) prongs=(?P<prongs>\d+) "
     r"photons=(?P<photons>\d+) (?P<isolation_label>reliso|isolation)="
     r"(?P<isolation>[-+0-9.eE]+)$"
@@ -32,7 +32,6 @@ HISTOGRAMS = (
     ("prongs", "Charged prongs", 4, None),
     ("photons", "Signal photons", 5, 1.0),
     ("isolation", "Relative tau isolation", 6, 0.05),
-    ("motherid", "Mother particle ID", 7, None),
 )
 
 
@@ -68,7 +67,6 @@ def parse_output(path):
                     int(match.group("prongs")),
                     int(match.group("photons")),
                     float(match.group("isolation")),
-                    int(match.group("motherid")),
                 )
                 if not all(math.isfinite(value) for value in (values[0], values[6])):
                     raise ValueError(f"line {line_number}: non-finite tau value")
@@ -158,7 +156,7 @@ def create_plots(datasets, summaries, output_dir, gnuplot):
             script_lines.extend(
                 [
                     f"set output {gnuplot_quote(output_svg.resolve())}",
-                    f"set multiplot layout 5,2 title {gnuplot_quote(title)} font ',16'",
+                    f"set multiplot layout 4,2 title {gnuplot_quote(title)} font ',16'",
                 ]
             )
 
@@ -176,13 +174,6 @@ def create_plots(datasets, summaries, output_dir, gnuplot):
                     )
                     plot_width = 1.0
                     xtics = 'set xtics ("1" 1, "3" 3)'
-                elif name == "motherid":
-                    mother_ids = sorted({row[column] for row in selected}) or (0,)
-                    histogram_rows = discrete_histogram(
-                        (row[column] for row in selected), mother_ids
-                    )
-                    plot_width = 1.0
-                    xtics = "set xtics autofreq"
                 else:
                     selected_width = 0.025 if suffix == "iso_lt_10pct" and name == "isolation" else width
                     histogram_rows = histogram(

@@ -35,7 +35,7 @@ inline GctsCounts randomGcts(std::mt19937 &gen, ap_uint<64> words[N_INP_CANDIDAT
   counts.eg = collection(CalObjectID::EG_OBJECT, NEG);
   counts.isoeg = collection(CalObjectID::ISOEG_OBJECT, NISOEG);
   counts.jets = collection(CalObjectID::JET_OBJECT, NJETS);
-  counts.taus = collection(CalObjectID::TAU_OBJECT, NTAUS);
+  counts.taus = collection(CalObjectID::TAU_OBJECT, NCALTAUS);
 
   // Only vector sums carry phi. All sums have zero eta.
   for (auto id : {CalObjectID::MET_OBJECT, CalObjectID::MHT_OBJECT,
